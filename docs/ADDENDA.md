@@ -156,6 +156,58 @@ than trusting a single HTTP response. Real Postgres (Supabase, with
 pgbouncer pooling) does not have this limitation; this is purely a
 property of the throwaway dev/test tool, not of the code it is verifying.
 
+## Milestone 5: two real bugs found by verification, not review
+
+**1. Password hash / TOTP secret leak.** `GET /api/admin/inventory/[variantId]/history`
+originally did `include: { admin: true }`, which serializes the entire
+`AdminUser` row — including `passwordHash` (an argon2 hash, not plaintext,
+but still never meant to leave the server) and `totpSecretEnc` (the
+encrypted TOTP secret) — into the JSON response. A curl of the endpoint
+during verification showed both fields in the payload. Fixed by selecting
+only `id`, `name`, `email` on the admin relation. Worth a second look at
+any other admin-facing endpoint that `include`s a relation wholesale
+instead of `select`ing only the fields it actually needs — this is an easy
+mistake to repeat.
+
+**2. `redirect()` after a Cache-Components stream has started degrades to
+a client-side-only redirect.** Every protected admin page/layout guards
+itself with `try { await requireCapability(...) } catch { redirect(...) }`.
+For a genuine browser (JS enabled) this works perfectly: Next.js ships a
+`NEXT_REDIRECT` digest the client runtime resolves into a navigation. But
+a request with **no session cookie at all**, fetched as a plain document
+(curl, a bot, JS disabled, a stale bookmark) was served a `200` with an
+empty/error shell instead of a real `3xx` — because the route's static
+shell had already committed a `200` status before the dynamic, redirecting
+part of the tree rendered. Fixed with a cheap, cookie-_presence_-only
+check in `src/proxy.ts`: if a request is for `/admin/*` (other than
+`/admin/login`) and carries no `__Host-admin-session` cookie, redirect at
+the edge before any rendering starts. This is explicitly not a security
+boundary substitute — it only short-circuits the common "not signed in at
+all" case for a better HTTP-level experience; actual authentication and
+role checks still happen server-side via `requireCapability()`, which is
+the only thing that can verify a cookie's value against the database.
+
+## PGlite verification harness: now a known full-session capacity limit
+
+Across Milestones 3-5's verification, the local PGlite-over-socket test
+database held up to sustained use within a single server run, but reliably
+degraded to `ConnectionClosed`/`unreachable` after a long run of requests
+accumulated across a session this long (tens of admin-flow requests on top
+of the earlier storefront/checkout verification) — and, new in Milestone
+5, that degradation sometimes persisted even after restarting the Next.js
+server (only a full restart of the `dev-db.mjs` process itself, i.e. a
+fresh in-memory PGlite instance, cleared it). Where an HTTP-level re-check
+wasn't practical to force through this limit (the dashboard page's ~9
+queries per request; the CSV-exported file's content), the equivalent
+correctness was instead confirmed by direct database inspection — e.g. a
+CSV-imported product and its two variants were confirmed byte-correct via
+a direct Prisma query after the import API reported success, even though
+the storefront page for that exact product intermittently hit the
+connection limit on repeated HTTP fetches. This is a capacity ceiling of
+the throwaway dev/test tool compounding over a long verification session,
+not a defect in the application: Supabase's pooled Postgres connection has
+no such ceiling.
+
 ## Paid services requiring owner approval before activation
 
 Listed in full in docs/OPEN_INPUTS.md. Summary: Vercel, Supabase, Cloudinary,

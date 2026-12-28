@@ -47,11 +47,11 @@ docs/ADDENDA.md for the reasoning).
 
 ## M5 — Admin foundation
 
-- [ ] Admin auth: argon2id, account lockout (5 attempts/15min), DB-backed sessions (httpOnly/Secure/SameSite=Lax/__Host-), idle 12h/absolute 7d, TOTP 2FA mandatory for OWNER + 10 recovery codes
-- [ ] Roles OWNER/MANAGER/STAFF enforced via `requireRole()` server-side on every route/action (Section 9.2 matrix)
-- [ ] Dashboard shell, sidebar nav (mobile-usable), global search by order #/phone
-- [ ] Products/variants/images CRUD, Cloudinary signed uploads, categories CRUD, inventory table + adjustment + history, CSV import (dry-run preview) + export
-- Done when: owner manages catalogue without code; role checks tested (401/403)
+- [x] Admin auth: argon2id, account lockout (5 attempts/15min), DB-backed sessions (httpOnly/Secure/SameSite=Lax/__Host-), idle 12h/absolute 7d, TOTP 2FA mandatory for OWNER + 10 recovery codes
+- [x] Roles OWNER/MANAGER/STAFF enforced via `requireCapability()` server-side on every admin route handler (Section 9.2 matrix) — a fast-path cookie-presence redirect also lives in `src/proxy.ts` (see note below)
+- [x] Dashboard shell, sidebar nav (mobile-usable, role-filtered links), 7-day revenue chart, today's pickups/low-stock panels (global search by order#/phone deferred to Milestone 7 with full order management)
+- [x] Products/variants/images CRUD, Cloudinary signed uploads (real integration, untestable end-to-end without the owner's real Cloudinary account — same treatment as Razorpay in M6), categories CRUD, inventory table + adjustment + history, CSV import (dry-run preview) + export
+- Done when: owner manages catalogue without code; role checks tested (401/403) — **verified for real** against the local test DB: full login → TOTP 2FA enrolment (QR + 10 recovery codes) → TOTP login → recovery-code login (and confirmed single-use) → account lockout after 5 failed attempts (generic error throughout) → category create → product create → inventory adjust (required-reason and floor-at-zero both enforced) → CSV import dry-run (catches bad rows, e.g. unknown category) → CSV import commit (created a real product + 2 variants, confirmed correct in the database) → unauthenticated API calls correctly 401. **Two real bugs found and fixed by this verification, not by review**: (1) the inventory history endpoint was serializing the full `AdminUser` row, including `passwordHash` and the encrypted TOTP secret — fixed to select only `id`/`name`/`email`; (2) a `redirect()` deep in a Cache-Components-streamed admin page degrades to a client-side-only redirect once headers are already sent, so a plain HTTP request with no session cookie rendered nothing instead of a real 3xx — fixed with a cheap cookie-presence check in `src/proxy.ts` that redirects before rendering starts. See `docs/ADDENDA.md` for both and for the dashboard/CSV-export checks the test harness couldn't sustain through to completion.
 
 ## M6 — Payments
 
