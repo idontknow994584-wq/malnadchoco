@@ -24,6 +24,9 @@ export interface PublicSettings {
   minimumOrderPaise: number;
   maxQuantityPerLine: number;
   maintenanceMode: boolean;
+  pickupLeadTimeHours: number;
+  pickupBookingWindowDays: number;
+  reservationMinutes: number;
 }
 
 const DEFAULT_SETTINGS: PublicSettings = {
@@ -41,6 +44,9 @@ const DEFAULT_SETTINGS: PublicSettings = {
   minimumOrderPaise: 0,
   maxQuantityPerLine: 20,
   maintenanceMode: false,
+  pickupLeadTimeHours: 24,
+  pickupBookingWindowDays: 14,
+  reservationMinutes: 15,
 };
 
 /** Reads every Setting row the storefront needs in one query, with safe fallbacks. */
@@ -63,6 +69,9 @@ export async function getPublicSettings(): Promise<PublicSettings> {
           "minimum_order_paise",
           "max_quantity_per_line",
           "maintenance_mode",
+          "pickup_lead_time_hours",
+          "pickup_booking_window_days",
+          "reservation_minutes",
         ],
       },
     },
@@ -87,6 +96,15 @@ export async function getPublicSettings(): Promise<PublicSettings> {
     minimumOrderPaise: get("minimum_order_paise", DEFAULT_SETTINGS.minimumOrderPaise),
     maxQuantityPerLine: get("max_quantity_per_line", DEFAULT_SETTINGS.maxQuantityPerLine),
     maintenanceMode: get("maintenance_mode", DEFAULT_SETTINGS.maintenanceMode),
+    pickupLeadTimeHours: get(
+      "pickup_lead_time_hours",
+      DEFAULT_SETTINGS.pickupLeadTimeHours,
+    ),
+    pickupBookingWindowDays: get(
+      "pickup_booking_window_days",
+      DEFAULT_SETTINGS.pickupBookingWindowDays,
+    ),
+    reservationMinutes: get("reservation_minutes", DEFAULT_SETTINGS.reservationMinutes),
   };
 }
 

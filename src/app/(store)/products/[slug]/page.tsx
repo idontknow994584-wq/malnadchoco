@@ -99,7 +99,7 @@ export default async function ProductPage({
             </p>
           )}
 
-          <div className="mt-6">
+          <div id="buy-box" className="mt-6 scroll-mt-20">
             <ProductPurchasePanel
               variants={product.variants}
               maxQuantityPerLine={settings.maxQuantityPerLine}

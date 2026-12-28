@@ -38,11 +38,12 @@ docs/ADDENDA.md for the reasoning).
 
 ## M4 — Cart and checkout (no payment)
 
-- [ ] Cart: httpOnly cookie session, server-calculated totals, 30-day persistence
-- [ ] Pickup: dates/slots APIs, lead time + booking window + blackout + capacity enforcement
-- [ ] Checkout transaction (8.3): load+validate cart → reserve stock atomically → validate+reserve slot atomically → create Order (PENDING_PAYMENT) + snapshots → reservationExpiresAt = +15min → InventoryMovement + OrderStatusHistory rows
-- [ ] Reservation expiry: lazy release at checkout/slot/stock queries + `/api/cron/release-expired` safety net
-- Done when: customer reaches the pay step with stock/slot correctly reserved and released on expiry
+- [x] Cart: httpOnly `__Host-` cookie session, server-calculated totals (never trusts client-sent prices), 30-day persistence
+- [x] Pickup: dates/slots APIs, lead time + booking window + blackout + capacity enforcement, slots upserted on demand
+- [x] Checkout transaction (8.3): load+validate cart → reserve stock atomically (raw parameterised SQL) → validate+reserve slot atomically (raw parameterised SQL) → create Order (PENDING_PAYMENT) + snapshots → reservationExpiresAt = +15min (setting-driven) → InventoryMovement + OrderStatusHistory rows
+- [x] Reservation expiry: lazy release at checkout/slot/stock queries + `/api/cron/release-expired` safety net (+ `vercel.json` cron config)
+- [x] Checkout UI: 3-step wizard (contact/pickup/review), cart page with quantity/remove, minimal order-tracking page at `/orders/[token]` (full QR/email tracking UI is Milestone 7)
+- Done when: customer reaches the pay step with stock/slot correctly reserved and released on expiry — **verified for real**: ran the full flow (add to cart → pickup dates/slots → checkout → order created) against the PGlite test DB, confirmed by direct DB inspection that stock decremented and the slot's bookedCount incremented atomically; then backdated the reservation and confirmed the lazy-release path correctly flipped the order to EXPIRED and restored both stock and slot capacity exactly once. Caught and fixed a real seed-data bug in the process (see `docs/ADDENDA.md`). True concurrent-race testing (two simultaneous checkouts for the last unit) needs a real multi-connection database and is Milestone 9 scope per Section 19.1, not retestable against this single-connection harness.
 
 ## M5 — Admin foundation
 

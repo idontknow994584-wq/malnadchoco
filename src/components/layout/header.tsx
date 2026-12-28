@@ -8,7 +8,13 @@ const navLinks = [
   { href: "/contact", label: "Contact" },
 ];
 
-export function Header({ settings }: { settings: PublicSettings }) {
+export function Header({
+  settings,
+  cartItemCount,
+}: {
+  settings: PublicSettings;
+  cartItemCount: number;
+}) {
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--color-cocoa-dark)]/10 bg-[var(--color-cream-bg)]/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
@@ -41,10 +47,15 @@ export function Header({ settings }: { settings: PublicSettings }) {
           </Link>
           <Link
             href="/cart"
-            aria-label="Cart"
-            className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--color-ink-text)] hover:bg-[var(--color-cocoa-dark)]/5"
+            aria-label={`Cart${cartItemCount > 0 ? `, ${cartItemCount} item${cartItemCount === 1 ? "" : "s"}` : ""}`}
+            className="relative flex h-11 w-11 items-center justify-center rounded-full text-[var(--color-ink-text)] hover:bg-[var(--color-cocoa-dark)]/5"
           >
             <CartIcon />
+            {cartItemCount > 0 && (
+              <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--color-cocoa-dark)] px-1 text-[10px] font-semibold text-white">
+                {cartItemCount}
+              </span>
+            )}
           </Link>
         </div>
       </div>

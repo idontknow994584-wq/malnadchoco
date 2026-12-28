@@ -8,6 +8,7 @@ import {
   getPrimaryPickupLocation,
   getPublicSettings,
 } from "@/services/content.service";
+import { getCartTotals, getCurrentCart } from "@/services/cart.service";
 import { env } from "@/lib/env";
 
 // Every storefront page reads live settings/banners/pickup data per
@@ -24,6 +25,11 @@ export default async function StoreLayout({ children }: LayoutProps<"/">) {
     getActiveBanners("ANNOUNCEMENT"),
   ]);
 
+  const cart = await getCurrentCart();
+  const cartItemCount = cart
+    ? (await getCartTotals(cart.id, settings.maxQuantityPerLine)).itemCount
+    : 0;
+
   return (
     <div className="flex min-h-screen flex-col">
       <JsonLd
@@ -37,7 +43,7 @@ export default async function StoreLayout({ children }: LayoutProps<"/">) {
         }}
       />
       <AnnouncementBar banner={announcementBanners[0] ?? null} />
-      <Header settings={settings} />
+      <Header settings={settings} cartItemCount={cartItemCount} />
       <main className="flex-1">{children}</main>
       <Footer settings={settings} pickupLocation={pickupLocation} />
       <WhatsAppButton whatsappNumber={settings.whatsappNumber} />

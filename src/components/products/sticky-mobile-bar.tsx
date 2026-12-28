@@ -1,4 +1,3 @@
-import { Button } from "@/components/ui/button";
 import { formatPaise } from "@/lib/money";
 
 export function StickyMobileBar({
@@ -11,9 +10,12 @@ export function StickyMobileBar({
       <span className="font-semibold text-[var(--color-cocoa-dark)]">
         {startingPricePaise != null ? formatPaise(startingPricePaise) : "—"}
       </span>
-      <Button disabled className="flex-1" title="Cart arrives in Milestone 4">
+      <a
+        href="#buy-box"
+        className="flex h-11 flex-1 items-center justify-center rounded-[var(--radius-brand)] bg-[var(--color-cocoa-dark)] font-medium text-[var(--color-cream-bg)]"
+      >
         Add to Cart
-      </Button>
+      </a>
     </div>
   );
 }

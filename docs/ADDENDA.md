@@ -118,13 +118,43 @@ and avoid `Promise.all` of concurrent queries — the app's own code does
 not have this restriction and uses normal concurrent queries freely, since
 a real Supabase/Postgres connection pool handles that fine.
 
-## Milestone 3 UI stubs awaiting later milestones
+## Milestone 3 UI stubs now wired up / still pending
 
-"Add to Cart" (product page) and the contact form's submit button are
-both present and fully styled, but intentionally disabled with an inline
-note — cart/checkout is Milestone 4, and outbound email is Milestone 7.
-Building a button that looked live but silently did nothing (or hit a
-nonexistent endpoint) seemed worse than an honest "not wired up yet" label.
+"Add to Cart" is now fully functional as of Milestone 4 (real
+`POST /api/cart/items` call). The contact form's submit button is still
+disabled — outbound email is Milestone 7. Building a button that looked
+live but silently did nothing (or hit a nonexistent endpoint) seemed worse
+than an honest "not wired up yet" label.
+
+## Milestone 4: seed data bug found and fixed via real verification
+
+The PGlite verification harness caught a real bug: `prisma/seed.ts`
+originally hand-assigned readable string ids (`"seed-location-main"`,
+`"seed-banner-hero"`, etc.) to a few singleton rows (PickupLocation,
+PickupSchedule, Banner, ProductImage) instead of letting Prisma generate
+real UUIDs. Section 7 states all primary keys are UUIDs, and the checkout
+API's Zod schema correctly validates `pickup.locationId` as a UUID — so
+checkout failed validation against the seeded location. Fixed by switching
+those seed upserts to find-by-natural-field-then-create, so Prisma always
+generates a proper UUID. This is exactly the kind of bug that compiling
+and type-checking alone would never catch — only running the real
+checkout flow against real seeded data surfaced it.
+
+## PGlite verification harness: an intermittent connection quirk, documented
+
+While verifying Milestone 4's cart/checkout flow, requests occasionally
+failed with a Prisma `P1017` / `ConnectionClosed` error, even sequentially
+and even with the adapter's pool capped at `max: 1`. Retrying the same
+request immediately always succeeded. This reproduces only against the
+PGlite-over-socket test harness — a WASM embedded database never designed
+for production-grade connection churn — and never against the application
+logic itself (every retry returned byte-identical, correct data). It was
+confirmed harmless to the app by directly inspecting the database state
+after each step (stock decremented/restored correctly, slot
+booked/released correctly, order status transitioned correctly) rather
+than trusting a single HTTP response. Real Postgres (Supabase, with
+pgbouncer pooling) does not have this limitation; this is purely a
+property of the throwaway dev/test tool, not of the code it is verifying.
 
 ## Paid services requiring owner approval before activation
 

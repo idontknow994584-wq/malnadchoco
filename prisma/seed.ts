@@ -317,48 +317,56 @@ async function main() {
       });
     }
 
-    await db.productImage.upsert({
-      where: { id: `seed-image-${def.slug}` },
-      update: {},
-      create: {
-        id: `seed-image-${def.slug}`,
-        productId: product.id,
-        url: `https://placehold.co/800x800/3B2314/FAF3E8?text=${encodeURIComponent(def.name)}`,
-        publicId: `seed/${def.slug}`,
-        altText: def.name,
-        sortOrder: 0,
+    const existingImage = await db.productImage.findFirst({
+      where: { productId: product.id },
+    });
+    if (!existingImage) {
+      await db.productImage.create({
+        data: {
+          productId: product.id,
+          url: `https://placehold.co/800x800/3B2314/FAF3E8?text=${encodeURIComponent(def.name)}`,
+          publicId: `seed/${def.slug}`,
+          altText: def.name,
+          sortOrder: 0,
+        },
+      });
+    }
+  }
+
+  // --- Pickup location + Mon-Sat schedule ------------------------------
+  // All primary keys are UUIDs (Section 7) — findFirst-then-create keeps
+  // this idempotent without hand-picking a non-UUID id.
+  let location = await db.pickupLocation.findFirst({
+    where: { name: "Main pickup counter" },
+  });
+  if (!location) {
+    location = await db.pickupLocation.create({
+      data: {
+        name: "Main pickup counter",
+        address: "Address to be confirmed by the owner — see docs/OPEN_INPUTS.md",
+        isActive: true,
       },
     });
   }
 
-  // --- Pickup location + Mon-Sat schedule ------------------------------
-  const location = await db.pickupLocation.upsert({
-    where: { id: "seed-location-main" },
-    update: {},
-    create: {
-      id: "seed-location-main",
-      name: "Main pickup counter",
-      address: "Address to be confirmed by the owner — see docs/OPEN_INPUTS.md",
-      isActive: true,
-    },
-  });
-
   // Monday (1) to Saturday (6): 10:00-19:00, 60-min slots, capacity 5.
   for (let weekday = 1; weekday <= 6; weekday++) {
-    await db.pickupSchedule.upsert({
-      where: { id: `seed-schedule-${weekday}` },
-      update: {},
-      create: {
-        id: `seed-schedule-${weekday}`,
-        locationId: location.id,
-        weekday,
-        opensAt: "10:00",
-        closesAt: "19:00",
-        slotMinutes: 60,
-        capacityPerSlot: 5,
-        isActive: true,
-      },
+    const existingSchedule = await db.pickupSchedule.findFirst({
+      where: { locationId: location.id, weekday },
     });
+    if (!existingSchedule) {
+      await db.pickupSchedule.create({
+        data: {
+          locationId: location.id,
+          weekday,
+          opensAt: "10:00",
+          closesAt: "19:00",
+          slotMinutes: 60,
+          capacityPerSlot: 5,
+          isActive: true,
+        },
+      });
+    }
   }
 
   // --- Default settings -------------------------------------------------
@@ -413,18 +421,18 @@ async function main() {
   }
 
   // --- One banner --------------------------------------------------------
-  await db.banner.upsert({
-    where: { id: "seed-banner-hero" },
-    update: {},
-    create: {
-      id: "seed-banner-hero",
-      title: "Handmade chocolates, made fresh for pickup",
-      subtitle: "Order online, collect at the shop.",
-      placement: "HERO",
-      isActive: true,
-      sortOrder: 0,
-    },
-  });
+  const existingBanner = await db.banner.findFirst({ where: { placement: "HERO" } });
+  if (!existingBanner) {
+    await db.banner.create({
+      data: {
+        title: "Handmade chocolates, made fresh for pickup",
+        subtitle: "Order online, collect at the shop.",
+        placement: "HERO",
+        isActive: true,
+        sortOrder: 0,
+      },
+    });
+  }
 
   console.log("Seed complete.");
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,9 +24,35 @@ export function ProductPurchasePanel({
   variants: VariantOption[];
   maxQuantityPerLine: number;
 }) {
+  const router = useRouter();
   const [variantId, setVariantId] = useState(variants[0]?.id);
   const [quantity, setQuantity] = useState(1);
+  const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const variant = variants.find((v) => v.id === variantId) ?? variants[0];
+
+  async function handleAddToCart() {
+    if (!variant) return;
+    setStatus("loading");
+    setErrorMessage(null);
+    try {
+      const response = await fetch("/api/cart/items", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ variantId: variant.id, quantity }),
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.error?.message ?? "Couldn't add this item to your cart.");
+      }
+      setStatus("idle");
+      router.refresh();
+      router.push("/cart");
+    } catch (error) {
+      setStatus("error");
+      setErrorMessage(error instanceof Error ? error.message : "Something went wrong.");
+    }
+  }
 
   if (!variant) {
     return (
@@ -118,15 +145,17 @@ export function ProductPurchasePanel({
 
       <Button
         size="lg"
-        disabled
+        disabled={soldOut || status === "loading"}
         className="w-full sm:w-auto"
-        title="Cart arrives in Milestone 4"
+        onClick={handleAddToCart}
       >
-        Add to Cart
+        {status === "loading" ? "Adding..." : "Add to Cart"}
       </Button>
-      <p className="text-xs text-[var(--color-ink-text)]/50">
-        Cart and checkout are built in the next milestone — this button is a preview.
-      </p>
+      {errorMessage && (
+        <p role="alert" className="text-sm text-[var(--color-error)]">
+          {errorMessage}
+        </p>
+      )}
 
       <p className="text-sm text-[var(--color-ink-text)]/70">
         Pickup only. Choose your slot at checkout.
