@@ -105,7 +105,7 @@ export function CsvImportForm() {
         <div className="overflow-x-auto rounded-[var(--radius-brand)] bg-white shadow-[var(--shadow-brand)]">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-[var(--color-cocoa-dark)]/10 text-left text-xs uppercase text-[var(--color-ink-text)]/50">
+              <tr className="border-b border-[var(--color-cocoa-dark)]/10 text-left text-xs uppercase text-[var(--color-ink-text)]/70">
                 <th className="p-2">Row</th>
                 <th className="p-2">SKU</th>
                 <th className="p-2">Action</th>

@@ -51,7 +51,7 @@ export function InventoryTable({ variants }: { variants: VariantWithProduct[] })
   return (
     <table className="w-full text-sm">
       <thead>
-        <tr className="border-b border-[var(--color-cocoa-dark)]/10 text-left text-xs uppercase text-[var(--color-ink-text)]/50">
+        <tr className="border-b border-[var(--color-cocoa-dark)]/10 text-left text-xs uppercase text-[var(--color-ink-text)]/70">
           <th className="py-2">Product</th>
           <th className="py-2">Variant</th>
           <th className="py-2">SKU</th>

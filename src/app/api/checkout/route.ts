@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError } from "@/lib/api-error";
 import { isTrustedOrigin } from "@/lib/csrf";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { env } from "@/lib/env";
 import { db } from "@/lib/db";
 import { razorpayProvider } from "@/lib/payments/razorpay-provider";
@@ -37,6 +38,14 @@ const bodySchema = z.object({
 export async function POST(request: Request) {
   if (!isTrustedOrigin(request)) {
     return apiError(403, "FORBIDDEN_ORIGIN", "Request origin not allowed.");
+  }
+  const rateLimit = await checkRateLimit("checkout", request);
+  if (!rateLimit.allowed) {
+    return apiError(
+      429,
+      "RATE_LIMITED",
+      "Too many checkout attempts. Please try again shortly.",
+    );
   }
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));

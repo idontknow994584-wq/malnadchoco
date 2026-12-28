@@ -12,8 +12,12 @@
   --color-gold-accent: #c9a24b;
   --color-cream-bg: #faf3e8;
   --color-ink-text: #1e1410;
-  --color-success: #2e7d4f;
-  --color-warning: #b7791f;
+  /* #2e7d4f only hit 4.03:1 on its own 10%-tint badge background (axe
+     serious violation, WCAG AA needs 4.5:1) — darkened to pass. */
+  --color-success: #236341;
+  /* #b7791f only hit 2.98:1 against its own 10%-tint badge background
+     (axe serious violation, WCAG AA needs 4.5:1) — darkened to pass. */
+  --color-warning: #7a4e0f;
   --color-error: #b3261e;
 
   --radius-brand: 12px;

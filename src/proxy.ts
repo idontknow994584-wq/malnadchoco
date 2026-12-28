@@ -42,9 +42,35 @@ export function proxy(request: NextRequest) {
     );
   }
 
-  // Content-Security-Policy is added in Milestone 9 (hardening), once every
-  // external source is known (Razorpay Checkout, Cloudinary, GA, Resend
-  // tracking pixels) — setting it early risks silently breaking Razorpay.
+  // Content-Security-Policy (Build Spec Section 9.4). No nonce: this app
+  // uses Cache Components/PPR across the storefront (next.config.ts), and
+  // Next.js's own docs say nonce-based CSP forces every page to dynamic
+  // rendering, which is incompatible with PPR. The `script-src`/`style-src`
+  // 'unsafe-inline' below is the documented non-nonce fallback — a real
+  // tradeoff, not an oversight (see docs/ADDENDA.md's Milestone 9 section).
+  // Razorpay Checkout needs checkout.razorpay.com/api.razorpay.com/
+  // cdn.razorpay.com (confirmed by a live-traffic capture, not Razorpay's
+  // own docs — no authoritative CSP list was found; verify against
+  // Razorpay's integration docs once a real test/live account exists, and
+  // narrow this wildcard then). GA4 is not configured (no measurement ID),
+  // so no Google Analytics origins are allowed yet.
+  const cspDirectives = [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://*.razorpay.com",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https://res.cloudinary.com https://placehold.co https://*.razorpay.com",
+    "font-src 'self' data:",
+    "connect-src 'self' https://*.razorpay.com",
+    "frame-src https://*.razorpay.com",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ];
+  if (process.env.NODE_ENV === "production") {
+    cspDirectives.push("upgrade-insecure-requests");
+  }
+  response.headers.set("Content-Security-Policy", cspDirectives.join("; "));
 
   return response;
 }

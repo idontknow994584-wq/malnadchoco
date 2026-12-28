@@ -73,7 +73,7 @@ export function ProductPurchasePanel({
           {formatPaise(variant.pricePaise)}
         </span>
         {variant.mrpPaise != null && variant.mrpPaise > variant.pricePaise && (
-          <span className="text-sm text-[var(--color-ink-text)]/50 line-through">
+          <span className="text-sm text-[var(--color-ink-text)]/70 line-through">
             {formatPaise(variant.mrpPaise)}
           </span>
         )}

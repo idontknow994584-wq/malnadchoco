@@ -34,7 +34,7 @@ export default async function PickupSlipPage({
         <PrintButton />
       </div>
       <div className="rounded-[var(--radius-brand)] border border-[var(--color-cocoa-dark)]/10 p-6 print:border-0 print:p-0">
-        <p className="text-xs uppercase tracking-wide text-[var(--color-ink-text)]/50">
+        <p className="text-xs uppercase tracking-wide text-[var(--color-ink-text)]/70">
           Pickup slip
         </p>
         <h1 className="text-2xl font-semibold">{order.orderNumber}</h1>

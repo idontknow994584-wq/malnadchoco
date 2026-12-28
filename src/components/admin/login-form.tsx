@@ -118,7 +118,7 @@ export function LoginForm() {
             className="self-center"
           />
         )}
-        <p className="text-center text-xs text-[var(--color-ink-text)]/50">
+        <p className="text-center text-xs text-[var(--color-ink-text)]/70">
           Or enter this key manually: <code className="font-mono">{secretBase32}</code>
         </p>
 

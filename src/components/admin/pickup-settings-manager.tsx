@@ -143,7 +143,7 @@ function LocationCard({
       </div>
 
       <div className="mt-4">
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-text)]/50">
+        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-text)]/70">
           Weekly schedule
         </h3>
         <ul className="mb-3 space-y-1 text-sm">
@@ -244,7 +244,7 @@ function LocationCard({
       </div>
 
       <div className="mt-4">
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-text)]/50">
+        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-text)]/70">
           Blackout dates
         </h3>
         <ul className="mb-3 space-y-1 text-sm">

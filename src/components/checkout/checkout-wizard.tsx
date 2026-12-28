@@ -209,7 +209,7 @@ export function CheckoutWizard({
         {(["contact", "pickup", "review"] as Step[]).map((s, i) => (
           <li
             key={s}
-            className={`flex items-center gap-2 ${step === s ? "font-semibold text-[var(--color-cocoa-dark)]" : "text-[var(--color-ink-text)]/50"}`}
+            className={`flex items-center gap-2 ${step === s ? "font-semibold text-[var(--color-cocoa-dark)]" : "text-[var(--color-ink-text)]/70"}`}
           >
             <span className="flex h-6 w-6 items-center justify-center rounded-full border border-current text-xs">
               {i + 1}

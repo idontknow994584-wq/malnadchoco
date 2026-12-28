@@ -451,3 +451,123 @@ capabilities used here (`settings.manage`, `users.manage`,
 in this pass — the verification script and both temporary admin accounts
 were deleted (sessions and audit-log rows first, to satisfy the
 `AdminSession`/`AuditLog` → `AdminUser` foreign keys) before committing.
+
+## Milestone 9: a real bug found while writing the webhook idempotency test
+
+Writing `tests/integration/webhook-idempotency.test.ts` surfaced a genuine
+timeout: the real webhook route awaits sending the order-confirmation
+email before responding, and in a test run (`NODE_ENV=test`) `sendEmail()`
+takes its real-network path (only `NODE_ENV=development` gets the
+console-log fast path), retrying 3 times with backoff against this
+environment's placeholder Resend credentials — over 7.5 seconds, well
+past vitest's 5-second default test timeout. Worse, because the webhook
+route's own try/catch swallows that failure, the retry sequence kept
+running after the test (and its `afterEach` cleanup) had already moved on
+and deleted the order, producing a stray `EmailLog_orderId_fkey`
+violation logged to stderr after the fact. Fixed by mocking
+`@/lib/email/resend-client` in the test (`vi.mock`) rather than touching
+the real route or `sendEmail()` — this is a test-environment problem
+(no real Resend account, same class as Razorpay/Cloudinary), not an app
+bug, so the fix belongs entirely in the test.
+
+## Milestone 9: the PGlite harness needed a higher connection ceiling again
+
+Adding a second Node process alongside the already-running dev
+server — the Playwright E2E runner, each with its own `pg.Pool` (Prisma's
+driver adapter, default max 10 connections) — immediately exhausted the
+dev-db harness's `maxConnections: 10` (set in Milestone 7 for a single
+process), surfacing as "Server has closed the connection" errors on
+ordinary fixture creation. Raised to 30 in `scripts/dev-db.mjs`, same
+class of fix as Milestone 7's bump from 1 to 10: a throwaway local
+dev/test tool's capacity ceiling, not an application defect. Restarting
+the harness wipes its in-memory data, so it was re-migrated and
+re-seeded afterward.
+
+## Milestone 9: E2E tests don't mock the Razorpay gateway call either
+
+Consistent with Milestones 6–8 (see above): no real Razorpay account
+exists in this build environment, so `/api/checkout`'s real call to
+Razorpay's Orders API genuinely fails here. Rather than add a mock
+payment-provider implementation to the app purely to make the E2E
+checkout test reach a fake "success" screen, the Playwright test
+exercises the real, already-documented gateway-failure path instead
+(order created → gateway call fails → user sees a clear, non-crashing
+error → stock and pickup-slot capacity are released immediately) —
+confirmed by re-reading the database after the browser sees the error.
+This is a deliberate continuation of the project's standing rule here
+("nothing about it is mocked or reimplemented"), not an oversight. The
+happy path still needs a real Razorpay test account — see
+`docs/TESTING.md`.
+
+A second, unrelated discovery while writing the storefront E2E test:
+pickup dates/slots are only discoverable through a location's recurring
+`PickupSchedule` rows (`src/services/pickup.service.ts` upserts the
+actual `PickupSlot` row on demand from it) — a bare ad-hoc `PickupSlot`
+row, as the integration-test fixtures create for direct `createOrder()`
+calls, never surfaces in this browser-driven flow, since `createOrder()`
+takes a slot id directly while the storefront UI discovers one through
+the schedule. The E2E test seeds only its own test product and picks
+whichever already-schedule-backed location/date/slot the real storefront
+UI offers, the same way a real customer would, rather than fabricating a
+schedule of its own.
+
+## Milestone 9: Lighthouse found two real bugs, both fixed at the root cause
+
+Ran Lighthouse (desktop preset) against a real `next build` + `next
+start` production server, not `next dev` — required because dev mode
+disables production optimizations Lighthouse is meant to measure. Home
+page: Perf 100 / A11y 100 / Best Practices 100 / SEO 100, LCP 0.3s, CLS 0. Product detail page, after the two fixes below: Perf 98 / A11y 100 /
+Best Practices 100 / SEO 100, LCP 0.5s, CLS 0.094. Both targets
+(LCP < 2.5s, CLS < 0.1, Lighthouse ≥ 90 on Perf/A11y/SEO) are met with
+real margin.
+
+**Bug 1 — seeded placeholder images were served as SVG, which Next's
+image optimizer rejects.** The product page logged three genuine `400
+Bad Request` console errors for `/_next/image?url=...placehold.co...`
+requests (Lighthouse's `errors-in-console` audit, score 0). Root cause,
+confirmed with `curl -sI`: placehold.co's default response for a URL
+with no file extension is `image/svg+xml`, and Next.js refuses to run
+its image optimizer on SVG sources by default — a deliberate security
+default, since an SVG can embed scripts, not a sandbox/connectivity
+limitation (outbound access to placehold.co works fine here, unlike
+Razorpay/Resend/Cloudinary). Fixed by appending `.png` to the seed
+template's placehold.co URL (`prisma/seed.ts`) to force raster output,
+and by directly updating the already-seeded `ProductImage` rows in the
+running dev/test database (the seed script only creates an image when
+none exists yet for a product, so editing the template alone doesn't
+retroactively fix already-seeded rows). The right fix was the image
+format, not loosening Next's SVG safety default.
+
+**Bug 2 — `<title>`/meta description vanished from the live DOM after
+hydration, despite being correct in the server-rendered HTML.**
+Lighthouse's `meta-description` audit failed (score 0) consistently
+across repeated runs, even though the raw SSR HTML (confirmed via
+`curl`) and the database (`seoDescription`, confirmed via a direct
+Prisma query) both had the correct value. Reproduced directly with
+Playwright: `document.querySelector('head meta[name="description"]')`
+was `null` after the page's `load` event — not a Lighthouse quirk, a
+real client-side bug affecting the actual browser tab title too. Root
+cause, per `node_modules/next/dist/docs/app/guides/migrating-to-cache-
+components.md#generatemetadata-and-generateviewport`: with
+`cacheComponents: true` (this project's Partial Prerendering mode),
+`generateMetadata()` on the product page did an uncached database read
+(`getProductBySlug`), which Next.js treats as genuinely dynamic,
+request-bound metadata — streamed in alongside, but not part of, the
+route's static shell. The product's SEO title/description are not
+actually request-specific (they depend only on the slug, a good cache
+key), so the documented fix is to cache them: added `"use cache"` plus
+`cacheTag(\`product-meta:${slug}\`)`to`generateMetadata`in`src/app/(store)/products/[slug]/page.tsx`. Wired `revalidateTag`(with`{ expire: 0 }`, since these are Route Handlers, not Server Actions —
+`updateTag`'s immediate-expiry guarantee isn't available there) into
+`createProduct`, `updateProduct`, `archiveProduct`, and
+`setProductImages`in`src/services/admin/product.service.ts`, so an
+admin's SEO-field edit isn't stuck behind a stale cache. Verified with 5
+repeated fresh-browser Playwright loads (all showed the tag present and
+stable) and a clean Lighthouse re-run (`meta-description`score 1, SEO
+100). One remaining unknown, noted for whoever picks this up next: the
+very first request to this route after a fresh`next start` did, once,
+fail to show the tag — plausibly a one-off cold-cache-population race
+on the very first hit to a Partial-Prerendered route, not reproduced
+since across 5 further trials plus two independent Lighthouse runs; not
+chased further since it did not reproduce and real traffic patterns
+(CDN/edge warmup, multiple requests) make a true single-cold-request
+scenario unlikely in production.

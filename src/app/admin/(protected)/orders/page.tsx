@@ -45,12 +45,14 @@ export default async function AdminOrdersPage({
       <form className="mb-6 flex flex-wrap gap-3" method="get">
         <input
           name="search"
+          aria-label="Search orders"
           defaultValue={search}
           placeholder="Search order #, name, email, phone"
           className="rounded-[var(--radius-brand)] border border-[var(--color-cocoa-dark)]/20 px-3 py-2 text-sm"
         />
         <select
           name="status"
+          aria-label="Filter by status"
           defaultValue={status ?? ""}
           className="rounded-[var(--radius-brand)] border border-[var(--color-cocoa-dark)]/20 px-3 py-2 text-sm"
         >
@@ -104,7 +106,7 @@ export default async function AdminOrdersPage({
               <tr>
                 <td
                   colSpan={5}
-                  className="px-4 py-8 text-center text-[var(--color-ink-text)]/50"
+                  className="px-4 py-8 text-center text-[var(--color-ink-text)]/70"
                 >
                   No orders match these filters.
                 </td>

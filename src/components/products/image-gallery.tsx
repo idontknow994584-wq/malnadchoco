@@ -14,7 +14,7 @@ export function ImageGallery({
 
   if (images.length === 0) {
     return (
-      <div className="flex aspect-square items-center justify-center rounded-[var(--radius-brand)] bg-[var(--color-cream-bg)] text-sm text-[var(--color-ink-text)]/40">
+      <div className="flex aspect-square items-center justify-center rounded-[var(--radius-brand)] bg-[var(--color-cream-bg)] text-sm text-[var(--color-ink-text)]/70">
         No image available
       </div>
     );

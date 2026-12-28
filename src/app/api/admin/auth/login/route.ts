@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError } from "@/lib/api-error";
 import { isTrustedOrigin } from "@/lib/csrf";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { setPendingAuth } from "@/lib/auth/pending-auth";
 import { createSession } from "@/lib/auth/session";
 import { AuthServiceError, login } from "@/services/auth.service";
@@ -14,6 +15,14 @@ const bodySchema = z.object({
 export async function POST(request: Request) {
   if (!isTrustedOrigin(request)) {
     return apiError(403, "FORBIDDEN_ORIGIN", "Request origin not allowed.");
+  }
+  const rateLimit = await checkRateLimit("login", request);
+  if (!rateLimit.allowed) {
+    return apiError(
+      429,
+      "RATE_LIMITED",
+      "Too many sign-in attempts. Please try again shortly.",
+    );
   }
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));

@@ -6,6 +6,11 @@ export default defineConfig({
     environment: "node",
     include: ["tests/unit/**/*.test.ts", "tests/integration/**/*.test.ts"],
     passWithNoTests: true,
+    setupFiles: ["tests/setup.ts"],
+    // Integration tests hit a real PGlite-backed DB and, for two files,
+    // the dev server over HTTP — never safe to run with shared mutable
+    // fixtures in parallel.
+    fileParallelism: false,
   },
   resolve: {
     alias: {

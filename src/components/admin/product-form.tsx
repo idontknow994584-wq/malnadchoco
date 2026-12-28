@@ -30,6 +30,11 @@ interface ImageForm {
   altText: string;
 }
 
+// Not a quoted spec number — Cloudinary itself enforces limits on its
+// account plan, but rejecting an oversized file before upload gives a
+// faster, clearer error than waiting on the network round trip.
+const MAX_UPLOAD_BYTES = 5 * 1_048_576;
+
 function emptyVariant(sortOrder: number): VariantForm {
   return {
     name: "",
@@ -144,6 +149,12 @@ export function ProductForm({
   }
 
   async function uploadImage(file: File) {
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setError(
+        `That image is ${(file.size / 1_048_576).toFixed(1)}MB — please use one under ${MAX_UPLOAD_BYTES / 1_048_576}MB.`,
+      );
+      return;
+    }
     setUploading(true);
     setError(null);
     try {

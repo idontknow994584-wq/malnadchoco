@@ -86,10 +86,12 @@ docs/ADDENDA.md for the reasoning).
 
 ## M9 — Hardening
 
-- [ ] Full automated test suite (Section 19.1): unit, integration (parallel checkout/slot races, webhook idempotency, expiry release, refund caps, role 401/403, guest-order isolation), E2E (Playwright, Razorpay mocked), security (XSS/rate-limit/CSRF/upload limits), responsive+axe accessibility scan
-- [ ] Security headers, HSTS, CSP, rate limits per Section 9.4
-- [ ] Performance: LCP < 2.5s, CLS < 0.1, Lighthouse ≥ 90 (Perf/A11y/SEO) on home + product
-- Done when: all required tests pass, Lighthouse targets met
+- [x] Unit + integration tests (Section 19.1): money/tax/slots/order-number/Razorpay-signature unit tests, plus real concurrent checkout/slot-race tests, webhook idempotency (same event id, and a second genuinely-new delivery for an already-confirmed payment), reservation-expiry release, refund-amount capping (partial vs. full), admin role/capability 401/403 matrix over real HTTP, and guest order-access-token isolation — 51 tests, all passing against the PGlite harness. See `docs/ADDENDA.md`.
+- [x] E2E tests (Playwright): browse → cart → checkout, including the real (not mocked) Razorpay-gateway-failure path and reservation release; admin login → orders list → order detail → status change; unauthenticated-redirect check. See `docs/TESTING.md` for why the payment gateway itself isn't mocked, and what still needs a real Razorpay account.
+- [x] Security headers, HSTS, CSP, rate limits per Section 9.4
+- [x] Security pass (XSS/CSRF/upload-limit checks beyond what's already enforced) + responsive/axe accessibility scan — reviewed JSON-LD escaping, markdown rendering (no raw-HTML injection), cron-endpoint auth, and the full CSRF sweep (every mutating route checks `isTrustedOrigin` except the HMAC-verified webhook, correctly); added per-IP rate limits on admin login/2FA-verify (defense-in-depth alongside the existing per-account lockout) and a client-side upload-size guard on product images. Ran `@axe-core/playwright` against 6 storefront + 2 admin pages and fixed every serious/critical violation found (contrast failures on 3 brand color tokens + a repo-wide caption-opacity pattern, and an unlabeled admin status filter) — 7 axe tests passing. See `docs/ADDENDA.md`.
+- [x] Performance: LCP < 2.5s, CLS < 0.1, Lighthouse ≥ 90 (Perf/A11y/SEO) on home + product — ran Lighthouse (desktop preset) against a real production build. Home: Perf 100 / A11y 100 / BP 100 / SEO 100, LCP 0.3s, CLS 0. Product detail: Perf 98 / A11y 100 / BP 100 / SEO 100, LCP 0.5s, CLS 0.094. Found and fixed two real bugs this pass, not config workarounds — see `docs/ADDENDA.md`.
+- Done when: all required tests pass, Lighthouse targets met — **met**: 51 unit/integration tests + 10 Playwright E2E tests passing, Lighthouse targets met on both pages.
 
 ## M10 — Deployment
 

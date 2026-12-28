@@ -122,7 +122,7 @@ export default async function AdminOrderDetailPage({
             </li>
           ))}
           {order.emailLogs.length === 0 && (
-            <p className="text-[var(--color-ink-text)]/50">No emails sent yet.</p>
+            <p className="text-[var(--color-ink-text)]/70">No emails sent yet.</p>
           )}
         </ul>
       </div>

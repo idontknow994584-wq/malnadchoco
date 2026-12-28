@@ -47,7 +47,7 @@ export default async function CartPage() {
               <span>Subtotal</span>
               <span>{formatPaise(totals.subtotalPaise)}</span>
             </div>
-            <p className="text-xs text-[var(--color-ink-text)]/50">
+            <p className="text-xs text-[var(--color-ink-text)]/70">
               Inclusive of GST where applicable.
             </p>
             <div className="flex justify-between text-lg font-semibold text-[var(--color-cocoa-dark)]">

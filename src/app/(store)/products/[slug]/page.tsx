@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cacheTag } from "next/cache";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Breadcrumbs } from "@/components/products/breadcrumbs";
@@ -18,7 +19,9 @@ export async function generateMetadata({
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
+  "use cache";
   const { slug } = await params;
+  cacheTag(`product-meta:${slug}`);
   const product = await getProductBySlug(slug);
   if (!product) return {};
   return {

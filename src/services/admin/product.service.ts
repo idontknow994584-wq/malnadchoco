@@ -1,3 +1,4 @@
+import { revalidateTag } from "next/cache";
 import { db } from "@/lib/db";
 import type { DietaryMark } from "@prisma/client";
 
@@ -79,7 +80,7 @@ export interface ProductInput {
 }
 
 export async function createProduct(input: ProductInput) {
-  return db.$transaction(async (tx) => {
+  const product = await db.$transaction(async (tx) => {
     const product = await tx.product.create({
       data: {
         categoryId: input.categoryId,
@@ -124,6 +125,13 @@ export async function createProduct(input: ProductInput) {
 
     return product;
   });
+  // The storefront caches this product's <title>/<meta description> (see generateMetadata
+  // in the product page) since generateMetadata's own DB read is otherwise uncached under
+  // Cache Components; revalidate so a newly created product's SEO metadata isn't stale.
+  // { expire: 0 } (not "max") because this runs in a Route Handler, not a Server Action,
+  // so updateTag's read-your-own-writes guarantee isn't available here.
+  revalidateTag(`product-meta:${product.slug}`, { expire: 0 });
+  return product;
 }
 
 /** Every price change is audit-logged by the caller (route handler) — this just diffs them. */
@@ -147,7 +155,7 @@ export function diffPriceChanges(
 }
 
 export async function updateProduct(id: string, input: ProductInput) {
-  return db.$transaction(async (tx) => {
+  const product = await db.$transaction(async (tx) => {
     const product = await tx.product.update({
       where: { id },
       data: {
@@ -227,14 +235,18 @@ export async function updateProduct(id: string, input: ProductInput) {
 
     return product;
   });
+  revalidateTag(`product-meta:${product.slug}`, { expire: 0 });
+  return product;
 }
 
 /** "Delete" means archive (Section 13.2) — never hard-delete a product that may appear in orders. */
 export async function archiveProduct(id: string) {
-  return db.product.update({
+  const product = await db.product.update({
     where: { id },
     data: { deletedAt: new Date(), isActive: false },
   });
+  revalidateTag(`product-meta:${product.slug}`, { expire: 0 });
+  return product;
 }
 
 export interface ImageInput {
@@ -245,10 +257,15 @@ export interface ImageInput {
 }
 
 export async function setProductImages(productId: string, images: ImageInput[]) {
-  await db.$transaction(async (tx) => {
+  const product = await db.$transaction(async (tx) => {
     await tx.productImage.deleteMany({ where: { productId } });
     for (const image of images) {
       await tx.productImage.create({ data: { productId, ...image } });
     }
+    return tx.product.findUniqueOrThrow({
+      where: { id: productId },
+      select: { slug: true },
+    });
   });
+  revalidateTag(`product-meta:${product.slug}`, { expire: 0 });
 }

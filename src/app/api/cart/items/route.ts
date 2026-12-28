@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError } from "@/lib/api-error";
 import { isTrustedOrigin } from "@/lib/csrf";
+import { checkRateLimit } from "@/lib/rate-limit";
 import {
   addCartItem,
   CartError,
@@ -18,6 +19,10 @@ const bodySchema = z.object({
 export async function POST(request: Request) {
   if (!isTrustedOrigin(request)) {
     return apiError(403, "FORBIDDEN_ORIGIN", "Request origin not allowed.");
+  }
+  const rateLimit = await checkRateLimit("cart", request);
+  if (!rateLimit.allowed) {
+    return apiError(429, "RATE_LIMITED", "Too many requests. Please slow down.");
   }
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));

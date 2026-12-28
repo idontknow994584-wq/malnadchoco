@@ -111,7 +111,7 @@ export default async function ReceiptPage({
           </div>
         </div>
 
-        <p className="mt-8 text-xs text-[var(--color-ink-text)]/50">
+        <p className="mt-8 text-xs text-[var(--color-ink-text)]/70">
           Prices are inclusive of GST where applicable.
         </p>
       </div>

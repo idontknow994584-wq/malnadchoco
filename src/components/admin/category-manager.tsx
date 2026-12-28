@@ -66,7 +66,7 @@ export function CategoryManager({ categories }: { categories: Category[] }) {
 
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-[var(--color-cocoa-dark)]/10 text-left text-xs uppercase text-[var(--color-ink-text)]/50">
+          <tr className="border-b border-[var(--color-cocoa-dark)]/10 text-left text-xs uppercase text-[var(--color-ink-text)]/70">
             <th className="py-2">Name</th>
             <th className="py-2">Slug</th>
             <th className="py-2">Status</th>

@@ -150,7 +150,7 @@ export default async function OrderTrackingPage({
         </div>
       </div>
 
-      <p className="mt-8 text-xs text-[var(--color-ink-text)]/50">
+      <p className="mt-8 text-xs text-[var(--color-ink-text)]/70">
         Save this page&apos;s link to check your order status later.
       </p>
     </div>

@@ -324,7 +324,12 @@ async function main() {
       await db.productImage.create({
         data: {
           productId: product.id,
-          url: `https://placehold.co/800x800/3B2314/FAF3E8?text=${encodeURIComponent(def.name)}`,
+          // .png forces a raster response — placehold.co defaults to SVG,
+          // which next/image's optimizer refuses by default (a real 400
+          // caught by this milestone's Lighthouse pass, not a config choice
+          // to work around: SVGs need an explicit, deliberate opt-in since
+          // they can carry embedded scripts).
+          url: `https://placehold.co/800x800/3B2314/FAF3E8.png?text=${encodeURIComponent(def.name)}`,
           publicId: `seed/${def.slug}`,
           altText: def.name,
           sortOrder: 0,

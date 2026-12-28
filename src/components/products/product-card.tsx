@@ -20,7 +20,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             className="object-cover transition-transform duration-300 group-hover:scale-105"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-sm text-[var(--color-ink-text)]/40">
+          <div className="flex h-full w-full items-center justify-center text-sm text-[var(--color-ink-text)]/70">
             No image
           </div>
         )}
@@ -31,7 +31,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         )}
       </div>
       <div className="flex flex-1 flex-col gap-1 bg-white p-4">
-        <span className="text-xs uppercase tracking-wide text-[var(--color-ink-text)]/50">
+        <span className="text-xs uppercase tracking-wide text-[var(--color-ink-text)]/70">
           {product.categoryName}
         </span>
         <h3 className="font-medium text-[var(--color-ink-text)]">{product.name}</h3>

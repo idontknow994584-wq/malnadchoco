@@ -3,13 +3,41 @@
 ## Automated tests
 
 - `npm test` — unit tests (money/tax/slots/order-number formatting, Razorpay
-  signature verification). Integration tests (real concurrent-checkout
-  races, full webhook-driven confirmation against a real database) are
-  Milestone 9 scope, per Section 19.1 — they need a persistent test
-  database the local dev-only PGlite harness (`scripts/dev-db.mjs`) isn't
-  built to sustain under concurrent load. See `docs/ADDENDA.md`.
+  signature verification) plus Milestone 9's integration tests, all
+  against the local PGlite harness (`scripts/dev-db.mjs`): concurrent
+  checkout races (stock and pickup-slot overselling), webhook idempotency
+  (same event id retried, and a second genuinely new delivery for an
+  already-confirmed payment), reservation expiry release, refund-amount
+  capping (partial vs. full), the admin role/capability 401/403 matrix
+  over real HTTP, and guest order-access-token isolation. 51 tests, all
+  passing. See `docs/ADDENDA.md`'s Milestone 9 entries for how each was
+  verified for real (not just type-checked).
+- `npm run test:e2e` — Playwright, against the real running dev server
+  (`npm run dev` + the PGlite harness). Covers: browse → add to cart →
+  checkout → the real Razorpay-gateway-failure path (see below) →
+  reservation released; and admin login → orders list → order detail →
+  status change, plus an unauthenticated-redirect check. Needs both
+  `scripts/dev-db.mjs` and `npm run dev` already running (the config's
+  `webServer.reuseExistingServer` picks up the running one; it only
+  starts its own if neither is up).
 - `npm run lint` / `npm run typecheck` / `npm run build` — must all pass
   before any milestone is considered done.
+
+### Why the E2E checkout test doesn't mock Razorpay
+
+Same constraint as every milestone since M6 (see below): no real
+Razorpay account exists in this build environment, so `/api/checkout`'s
+real call to Razorpay's Orders API genuinely fails with the placeholder
+credentials. Milestones 6–8 deliberately never mocked or reimplemented
+any Razorpay-facing code to work around this — they verified everything
+downstream for real instead, and documented what still needs a real
+account. Milestone 9's E2E test follows the same rule: it exercises the
+real, already-verified gateway-failure path (order created, gateway call
+fails, user sees a clear error, reservation released) through an actual
+browser, rather than adding a mock payment provider to the app. The
+happy path (a successful payment, confirmation email, order tracking
+page) still needs a real Razorpay test account — see case 1 in the table
+below for the manual steps once one exists.
 
 ## Payments (Section 14.7) — manual test cases
 

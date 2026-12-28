@@ -47,7 +47,7 @@ export default async function AdminDashboardPage() {
                 }}
                 title={formatPaise(day.revenuePaise)}
               />
-              <span className="text-[10px] text-[var(--color-ink-text)]/50">
+              <span className="text-[10px] text-[var(--color-ink-text)]/70">
                 {new Date(`${day.date}T00:00:00`).toLocaleDateString("en-IN", {
                   weekday: "short",
                 })}

@@ -22,8 +22,14 @@ const server = new PGLiteSocketServer({
   // Prisma's pg adapter pools multiple concurrent connections; the
   // socket server defaults to 1 and drops the rest ("server has closed
   // the connection"). Queries are still serialized through PGlite's
-  // internal query queue, so this is safe for single-process dev use.
-  maxConnections: 10,
+  // internal query queue. Milestone 9 adds a second Node process (the
+  // Playwright E2E runner) on top of the already-running dev server,
+  // each opening its own pg.Pool (default max 10) — raised from 10 to
+  // 30 so both processes' pools fit without exhausting the socket
+  // server's connection ceiling (same class of fix as Milestone 7's
+  // bump from 1 to 10 — a throwaway dev/test tool's capacity, not an
+  // application concern).
+  maxConnections: 30,
 });
 
 await server.start();
