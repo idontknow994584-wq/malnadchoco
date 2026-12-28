@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { ComingSoon } from "@/components/admin/coming-soon";
 import { AuthError, requireCapability } from "@/lib/auth/require-role";
+import { getPublicSettings } from "@/services/content.service";
+import { SettingsManager } from "@/components/admin/settings-manager";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -12,5 +13,13 @@ export default async function AdminSettingsPage() {
     if (error instanceof AuthError) redirect("/admin/login");
     throw error;
   }
-  return <ComingSoon title="Settings" milestone="Milestone 8 (owner-selected extras)" />;
+  const settings = await getPublicSettings();
+  return (
+    <div className="mx-auto max-w-3xl">
+      <h1 className="mb-6 text-2xl font-semibold text-[var(--color-cocoa-dark)]">
+        Settings
+      </h1>
+      <SettingsManager settings={settings} />
+    </div>
+  );
 }

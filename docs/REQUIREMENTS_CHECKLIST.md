@@ -73,16 +73,16 @@ docs/ADDENDA.md for the reasoning).
 - [x] Order tracking page `/orders/[token]`: status, items, pickup details, QR code image, "add to calendar" `.ics` download, receipt link, WhatsApp button (site-wide floating button from Milestone 3, present here too)
 - Done when: owner processes an order end-to-end, payment → collection — **verified for real** against the PGlite harness: a real HMAC-signed payment confirmation (same signing algorithm Razorpay's SDK uses, against the same test secret the app validates — see `docs/ADDENDA.md`'s Milestone 7 section for why the gateway's own `create order` call still can't be exercised without a real account) through to `CONFIRMED`, both confirmation emails logged `SENT`, admin moving the order `PREPARING → READY_FOR_PICKUP` (triggering the `ORDER_READY` email), scanning its real pickup QR token through `/api/admin/pickup/scan`, redeeming it to `COLLECTED`, and reversing the collection — all exercised over HTTP with an authenticated, TOTP-enrolled admin session, not just type-checked. Three real bugs were found and fixed this way (admin API field leak, a cancel+refund crash with no retry path, and a broken contact-form honeypot) — see `docs/ADDENDA.md`.
 
-## M8 — Owner-selected extras (deferred; none ticked yet)
+## M8 — Owner-selected extras
 
-- [ ] Reports/dashboard analytics + CSV export (13.9) — _build regardless, required by Section 1.1_
-- [ ] Banners/content editor/announcement/testimonials/Instagram admin (13.8) — _build regardless, required by Section 1.1_
-- [ ] Product & website QR generator `/admin/qr` (15.1) — optional, not yet requested
-- [ ] QR redirect-link tracking (`/q/[code]`, QrLink table) — optional, not yet requested
-- [ ] GA4 analytics — optional, off by default, no measurement ID supplied
-- [ ] Extra payment methods (direct UPI, cash-at-pickup, Razorpay QR) — feature flags, OFF
-- [ ] Settings/users pages, audit log viewer — _build regardless, required by Section 1.1_
-- Done when: every item actually requested by the owner works and is tested; items not requested stay flagged off
+- [x] Reports/dashboard analytics + CSV export (13.9) — date-range summary (orders placed/paid/collected/cancelled, gross/refunded/net revenue, average order value), top-10 products by revenue, orders CSV export — _build regardless, required by Section 1.1_
+- [x] Banners/content editor/announcement/testimonials/Instagram admin (13.8) — banner CRUD (hero/announcement/promo, scheduling window, active toggle), the 5 markdown content pages (about/terms/privacy/refund/cancellation), testimonials editor, Instagram tiles editor — _build regardless, required by Section 1.1_
+- [ ] Product & website QR generator `/admin/qr` (15.1) — optional, not yet requested, left off
+- [ ] QR redirect-link tracking (`/q/[code]`, QrLink table) — optional, not yet requested, left off
+- [ ] GA4 analytics — optional, off by default, no measurement ID supplied, left off
+- [ ] Extra payment methods (direct UPI, cash-at-pickup, Razorpay QR) — feature flags, OFF, left off
+- [x] Settings page (business/compliance/ordering/pickup settings, email-notification toggles), Users & audit log viewer (create/role-change/deactivate/reset-password admin accounts with self-lockout + last-OWNER guards, searchable audit log) — _build regardless, required by Section 1.1_
+- Done when: every item actually requested by the owner works and is tested; items not requested stay flagged off — **verified for real** against the PGlite harness over HTTP with an authenticated, TOTP-enrolled OWNER session (and a second STAFF session to confirm capability enforcement): settings read/write round-trip; admin user create/promote/self-edit-block/deactivate/reset-password, each audited; audit log list + search filter; banner create/list/deactivate/delete; content-page upsert + unknown-slug 404; testimonials and Instagram-tiles round-trip with URL validation rejecting a bad tile; report summary + top-products over real seeded order data; CSV export with correct `Content-Type` and header row; and all four OWNER/MANAGER-only capabilities used here (`settings.manage`, `users.manage`, `content.manage`, `reports.view`) returning 403 for a STAFF session. See `docs/ADDENDA.md` for a self-lockout design note and a Prisma Json-typing note.
 
 ## M9 — Hardening
 

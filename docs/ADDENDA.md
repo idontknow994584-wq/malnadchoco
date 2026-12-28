@@ -387,3 +387,67 @@ endpoint (checkout, cart, contact), not just this one. Building a one-off
 limiter here would mean redoing the work properly in Milestone 9's
 hardening pass anyway. Tracked as part of Milestone 9's security-review
 scope rather than built now.
+
+## Milestone 8: scope — four "build regardless" items, four left off
+
+`docs/REQUIREMENTS_CHECKLIST.md`'s M8 row separates what Section 1.1
+actually requires from what Section 22 never asked for and that stays off:
+
+- Built: Reports + CSV export, Banners/content editor (banners,
+  testimonials, Instagram tiles, the 5 markdown content pages), the
+  Settings page, and Users & audit log (one combined page, per the admin
+  sidebar's "Users & audit log" nav label — `src/components/admin/
+sidebar.tsx`).
+- Left off, as the checklist already flagged before this milestone started:
+  the QR generator (`/admin/qr`), QR redirect-link tracking (`/q/[code]` +
+  a `QrLink` table — no such model exists in `prisma/schema.prisma`), GA4
+  analytics (no measurement ID supplied), and the extra payment-method
+  flags. None of these were requested by the owner; building them anyway
+  would violate the spec's own "never add features not requested"
+  principle. If the owner wants any of them, re-run this milestone's
+  Section 23 checkpoint and treat it as a new requirement.
+
+## Milestone 8: self-lockout guards on the users API (a judgment call, not a spec quote)
+
+`updateAdminUser()` (`src/services/admin/users.service.ts`) refuses two
+things the spec doesn't mention verbatim: an OWNER editing their own
+role/active status, and demoting or deactivating the last active OWNER
+account. Both are ordinary safe-admin-UX practice (losing the only OWNER
+account would lock the business out of its own settings/users pages with
+no recovery path), consistent with "never silently drop features" / basic
+operational safety, but they are this build's judgment call, not a
+Section 9 quote — flagged here per Section 0's rule that anything not
+directly from the spec gets called out rather than presented as if it
+were.
+
+## Milestone 8: Prisma `Json` field typing for array-shaped settings
+
+`Setting.valueJson` is typed `Prisma.InputJsonValue`, which structurally
+rejects a bare array type (`Testimonial[]`, `InstagramTile[]`) even though
+arrays of plain objects are valid JSON — Prisma's `InputJsonObject` variant
+requires an index signature a TS array type doesn't have. Cast through
+`as unknown as Prisma.InputJsonValue` at the one call site in
+`src/services/admin/content.service.ts` rather than loosen anything on the
+read side; the cast is paired with the `Testimonial`/`InstagramTile`
+interfaces staying the source of truth for shape, so this is purely a
+TypeScript-vs-Prisma variance gap, not a runtime risk.
+
+## Milestone 8: real end-to-end verification without a live Razorpay account
+
+Same methodology as Milestone 7 (see above): a temporary OWNER test admin
+(real argon2id hash, a real AES-256-GCM-encrypted TOTP secret using the
+project's own `totp-crypto.ts` key-derivation, matched against a code
+computed with `otpauth`) logged in over HTTP against the running PGlite
+harness, then exercised every new Milestone 8 surface end-to-end: settings
+read/write, admin-user create/promote/self-edit-block/deactivate/
+reset-password (each confirmed in the audit log), audit-log search
+filtering, banner create/list/deactivate/delete, content-page upsert and
+an unknown-slug 404, testimonials/Instagram-tiles round-trips (including a
+rejected invalid tile URL), the reports summary and top-products endpoints
+against real seeded order data, and the CSV export's `Content-Type` and
+header row. A second temporary STAFF session confirmed all four
+capabilities used here (`settings.manage`, `users.manage`,
+`content.manage`, `reports.view`) correctly return 403. No bugs were found
+in this pass — the verification script and both temporary admin accounts
+were deleted (sessions and audit-log rows first, to satisfy the
+`AdminSession`/`AuditLog` → `AdminUser` foreign keys) before committing.
