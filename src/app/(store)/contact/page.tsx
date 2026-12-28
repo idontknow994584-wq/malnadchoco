@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Button } from "@/components/ui/button";
+import { ContactForm } from "@/components/contact-form";
 import { getPrimaryPickupLocation, getPublicSettings } from "@/services/content.service";
 
 export const metadata: Metadata = { title: "Contact Us" };
@@ -50,65 +50,7 @@ export default async function ContactPage() {
         </div>
       </div>
 
-      <form className="flex flex-col gap-4">
-        <div>
-          <label
-            htmlFor="name"
-            className="mb-1 block text-sm font-medium text-[var(--color-ink-text)]"
-          >
-            Name
-          </label>
-          <input
-            id="name"
-            name="name"
-            type="text"
-            required
-            className="w-full rounded-[var(--radius-brand)] border border-[var(--color-cocoa-dark)]/20 px-3 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label
-            htmlFor="email"
-            className="mb-1 block text-sm font-medium text-[var(--color-ink-text)]"
-          >
-            Email
-          </label>
-          <input
-            id="email"
-            name="email"
-            type="email"
-            required
-            className="w-full rounded-[var(--radius-brand)] border border-[var(--color-cocoa-dark)]/20 px-3 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label
-            htmlFor="message"
-            className="mb-1 block text-sm font-medium text-[var(--color-ink-text)]"
-          >
-            Message
-          </label>
-          <textarea
-            id="message"
-            name="message"
-            rows={4}
-            required
-            className="w-full rounded-[var(--radius-brand)] border border-[var(--color-cocoa-dark)]/20 px-3 py-2 text-sm"
-          />
-        </div>
-        <Button
-          type="submit"
-          disabled
-          title="Contact form email delivery arrives in Milestone 7"
-        >
-          Send message
-        </Button>
-        <p className="text-xs text-[var(--color-ink-text)]/50">
-          This form isn&apos;t wired up to send email yet — that arrives with
-          transactional email in a later milestone. For now, please reach us directly
-          using the details above.
-        </p>
-      </form>
+      <ContactForm />
     </div>
   );
 }

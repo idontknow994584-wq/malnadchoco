@@ -106,6 +106,30 @@ export default async function OrderTrackingPage({
           {order.pickupDateSnapshot.toISOString().slice(0, 10)},{" "}
           {order.pickupStartSnapshot}–{order.pickupEndSnapshot}
         </p>
+        <p className="mt-2">
+          <Link
+            href={`/orders/${token}/calendar.ics`}
+            className="text-sm text-[var(--color-cocoa-dark)] underline underline-offset-4"
+          >
+            Add to calendar
+          </Link>
+        </p>
+
+        {isPaid && (
+          <div className="mt-4">
+            <p className="mb-2 text-sm font-medium text-[var(--color-ink-text)]">
+              Show this QR code at pickup
+            </p>
+            {/* eslint-disable-next-line @next/next/no-img-element -- dynamically generated PNG, not an optimizable static asset */}
+            <img
+              src={`/api/orders/${token}/qr.png`}
+              alt="Pickup QR code"
+              width={160}
+              height={160}
+              className="rounded-[var(--radius-brand)] border border-[var(--color-cocoa-dark)]/10"
+            />
+          </div>
+        )}
       </div>
 
       <div className="mt-6">

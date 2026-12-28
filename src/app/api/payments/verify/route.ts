@@ -9,6 +9,10 @@ import {
   PaymentServiceError,
   processLateRefund,
 } from "@/services/payment.service";
+import {
+  notifyOrderConfirmed,
+  notifyPaymentIssue,
+} from "@/services/notification.service";
 
 const bodySchema = z.object({
   razorpay_order_id: z.string().min(1),
@@ -57,8 +61,28 @@ export async function POST(request: Request) {
       amountPaise: payment.amountPaise,
       currency: payment.currency,
     });
-    if (result.status === "late_refund_required") {
-      await processLateRefund(result.orderId, result.paymentId);
+    // Email sending is best-effort: it must never turn a real payment
+    // confirmation into an error response to the browser. notifyOrderConfirmed
+    // is guarded against double-send, so it's safe even on "already_confirmed"
+    // (e.g. the webhook confirmed first but couldn't derive the access
+    // token to email the customer — this call still can). Awaited, not
+    // fire-and-forget: a serverless function can be frozen the instant the
+    // response is returned, so unawaited work after it is not guaranteed to run.
+    try {
+      if (result.status === "late_refund_required") {
+        await processLateRefund(result.orderId, result.paymentId);
+      } else if (result.status === "confirmed" || result.status === "late_reconfirmed") {
+        await notifyOrderConfirmed(result.orderId);
+      } else if (result.status === "already_confirmed") {
+        await notifyOrderConfirmed(payment.orderId);
+      } else if (result.status === "amount_mismatch") {
+        await notifyPaymentIssue(
+          result.orderId,
+          "A payment's amount or currency didn't match its order and was flagged for manual review.",
+        );
+      }
+    } catch (error) {
+      console.error("Post-confirmation notification failed", error);
     }
     return NextResponse.json({ status: result.status });
   } catch (error) {

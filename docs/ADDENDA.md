@@ -247,3 +247,143 @@ Listed in full in docs/OPEN_INPUTS.md. Summary: Vercel, Supabase, Cloudinary,
 Razorpay, Resend, Upstash, domain registrar for liken.store — all owner-owned
 accounts, all started on free/test tiers, no paid plan or live key without
 explicit sign-off.
+
+## Milestone 7: guest access tokens redesigned to be re-derivable
+
+Section 14.4's failure-scenario table requires that "payment succeeds,
+browser closes → webhook confirms the order, customer gets the email" to
+actually work. The original Milestone-4 design stored only a hash of the
+guest order access token (`randomBytes(32)`, unrecoverable by design,
+mirroring the security property the spec states for the pickup QR token).
+That's a real conflict: the webhook path never sees the plaintext
+token — only the browser that called `/api/checkout` does — so a
+webhook-only confirmation had no way to put a working tracking link in
+the customer's email.
+
+Fixed by applying the same re-derivable-token pattern the spec already
+prescribes for the pickup QR token (Section 15.2): added an `Order.accessNonce`
+column, and the access token is now `HMAC-SHA256(PICKUP_TOKEN_PEPPER,
+"access:" + orderId + nonce)` — any server-side code that knows the order id
+and its stored nonce can recompute the same token later (`getAccessTokenForOrder`
+in `src/services/order.service.ts`), without ever persisting the token itself.
+Reused the existing `PICKUP_TOKEN_PEPPER` secret with a domain-separating
+prefix rather than introduce a second undocumented pepper env var. Verified
+directly: created an order and confirmed its payment through the same
+`confirmPayment()` function the webhook calls (not through the Razorpay
+gateway — see below), and confirmed the resulting email's tracking link
+used the re-derived token, which the order-lookup API then accepted.
+
+## Milestone 7: real end-to-end verification without a live Razorpay account
+
+Same constraint as Milestone 6 (placeholder Razorpay credentials — see
+above): `/api/checkout`'s real gateway call still can't succeed in this
+environment, so the public HTTP checkout flow can only be exercised up to
+the point Razorpay is called. To verify everything downstream of that —
+which is most of Milestone 7's new work — payment confirmation was tested
+by calling `confirmPayment()` directly with a _genuinely_ HMAC-signed
+payload: the signature was computed with the real Razorpay SDK's signing
+algorithm (`orderId|paymentId` HMAC-SHA256, confirmed by reading
+`razorpay/dist/utils/razorpay-utils.js`) using the same `RAZORPAY_KEY_SECRET`
+the app itself validates against. This exercises the exact signature
+verification and order-confirmation code the real webhook/verify routes
+run — nothing about it is mocked or reimplemented — it just doesn't make
+the one HTTP call to Razorpay's own servers that needs a real account.
+Confirmed end to end against the PGlite harness: order creation → payment
+confirmation → access-token derivation → both confirmation emails logged
+as SENT → order tracking page, QR PNG, and `.ics` calendar download all
+serving correctly off the real access token → admin login with TOTP
+enrolment → order list/detail/status transitions/notes/resend-email →
+pickup QR scan → redeem → reverse-collection → pickup settings CRUD
+(locations/schedules/blackouts) → low-stock email firing from both the
+checkout path and the manual inventory-adjustment path.
+
+## Milestone 7: PGlite harness needed concurrent-connection support
+
+`scripts/dev-db.mjs`'s `PGLiteSocketServer` defaults to `maxConnections: 1`
+(documented in `@electric-sql/pglite-socket`'s README — PGlite itself is
+single-connection; the socket server multiplexes concurrent clients over
+it through a query queue). Prisma's `pg` adapter opens a connection pool,
+so as soon as anything with a pool (the Next.js app, plus a one-off
+verification script running alongside it) talked to the harness at the
+same time, the extra connections were dropped ("server has closed the
+connection"), surfacing as a real-looking 500 on anything that touched the
+database. Fixed by setting `maxConnections: 10` on the harness — queries
+are still serialized through PGlite's internal queue, so this doesn't
+change correctness, it just stops the harness from being a single-client
+bottleneck. Purely a dev/test-harness fix; Supabase's pooled Postgres has
+no such limit.
+
+## Milestone 7: three real bugs found during verification, not review
+
+- **Admin order APIs leaked token-derivation material.** `listOrders()` and
+  `getOrderDetail()` in `src/services/admin/order.service.ts` did a plain
+  Prisma `findMany`/`findUnique` with no field selection, so the JSON
+  responses for `/api/admin/orders` and `/api/admin/orders/[id]` included
+  `accessNonce`, `accessTokenHash`, `pickupNonce` and `pickupTokenHash` —
+  none of which the admin UI uses, and none of which should leave the
+  server even to a trusted, authenticated caller. Fixed with Prisma's
+  `omit` option on both queries. Caught only because the verification
+  script printed the raw response body instead of just checking status
+  codes.
+
+- **Cancelling a paid order crashed instead of degrading gracefully.**
+  `cancelOrder()` released stock/slot and set the order to `CANCELLED` in
+  one transaction, then called Razorpay's refund API _outside_ any
+  try/catch. When that external call fails (confirmed for real: no live
+  Razorpay account exists yet — see above — so this path genuinely throws
+  in this environment, and would also throw on any transient real-world
+  gateway error), the whole request threw a raw, uncaught error back to
+  the admin as an opaque 500 — after the cancellation had already
+  committed. Worse, there was no way to retry: `cancelOrder()` refuses an
+  order that isn't in a cancellable state, and a cancelled order never is.
+  That's a real stuck state — a customer could end up cancelled-but-never-
+  refunded with no admin recourse. Fixed by extracting the refund call
+  into its own `issueRefund()` helper that never throws past its caller;
+  `cancelOrder()` now always completes the cancellation and reports
+  `{ refunded, refundFailed }` instead of crashing, and a new
+  `retryRefund()` function plus `/api/admin/orders/[id]/retry-refund`
+  route and a "Retry failed refund" button let staff retry just the refund
+  once the gateway issue clears, without re-running the whole
+  cancellation. (A related small bug in the same code path: the Razorpay
+  SDK rejects with a plain `{ statusCode, error }` object, not an `Error`
+  instance, so the first version of this fix logged
+  `"[object Object]"` as the failure reason — fixed with a
+  `describeGatewayError()` helper that checks for Razorpay's error shape
+  before falling back to a generic message.)
+
+- **The contact form's honeypot didn't actually hide anything from a bot.**
+  The hidden `company` field was validated with `z.string().max(0)`, so a
+  bot that filled it in (the whole point of a honeypot) failed Zod
+  validation _before_ the honeypot check ever ran, and got back a visible
+  400 `VALIDATION_ERROR` — the opposite of the intended behaviour, which is
+  a fake, silent `{ ok: true }` that gives a bot no signal it was filtered.
+  Fixed by relaxing the field to `z.string().optional()` (any value parses)
+  so the explicit `if (parsed.data.company)` check after parsing is what
+  actually decides the outcome. Caught by a verification call that
+  deliberately filled the honeypot and checked the response shape, not by
+  reading the code.
+
+## `@react-email/components` dependency audit findings (accepted risk)
+
+`npm audit` flags a high-severity advisory in this package's transitive
+dependency chain (`domutils` → `htmlparser2` → `html-to-text`, used for the
+plain-text rendering fallback). No fixed version is available upstream yet.
+Accepted as a risk rather than blocked on: every email template this
+project renders is developer-authored JSX under `src/lib/email/templates/`,
+never user-submitted or user-controlled HTML — the vulnerable code path
+(parsing arbitrary/malicious HTML) is never reached with attacker-supplied
+input here. Revisit when `@react-email/render`/`@react-email/components`
+publish a fix, or if any future feature ever renders user-supplied content
+through this package.
+
+## Contact form rate-limiting deferred to Milestone 9
+
+The new `/api/contact` endpoint (Section 6 mentions Upstash Redis for rate
+limiting, and `.env.example` already has the env vars reserved for it) has
+no rate limiting yet — only the honeypot field above. There is no
+rate-limiting package or shared helper anywhere in this codebase yet, and
+wiring up Upstash is a cross-cutting concern that affects every public POST
+endpoint (checkout, cart, contact), not just this one. Building a one-off
+limiter here would mean redoing the work properly in Milestone 9's
+hardening pass anyway. Tracked as part of Milestone 9's security-review
+scope rather than built now.

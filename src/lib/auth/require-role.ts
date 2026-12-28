@@ -19,6 +19,7 @@ export type Capability =
   | "content.manage"
   | "reports.view"
   | "pickup.manageSettings"
+  | "pickup.reverseCollection"
   | "settings.manage"
   | "users.manage";
 
@@ -33,6 +34,10 @@ const CAPABILITY_MIN_ROLE: Record<Capability, AdminRole> = {
   "content.manage": "MANAGER",
   "reports.view": "MANAGER",
   "pickup.manageSettings": "MANAGER",
+  // Build Spec Section 15.3: reversing a marked-collected order is
+  // OWNER-only — unlike the forward scan/redeem action, which any staff
+  // with orders.updateStatus can do.
+  "pickup.reverseCollection": "OWNER",
   "settings.manage": "OWNER",
   "users.manage": "OWNER",
 };

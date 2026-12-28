@@ -327,6 +327,12 @@ enum OrderStatus {
 model Order {
   id                   String         @id @default(uuid())
   orderNumber          String         @unique
+  // The access token is re-derivable from (id, accessNonce, a server
+  // pepper) — same pattern as the pickup token (Section 15.2) — so a
+  // webhook that never saw the original plaintext token can still
+  // reconstruct a working tracking link to email the customer (Section
+  // 14.4: "Webhook confirms the order. Customer gets the email.").
+  accessNonce          String
   accessTokenHash      String         @unique
   customerName         String
   customerEmail        String

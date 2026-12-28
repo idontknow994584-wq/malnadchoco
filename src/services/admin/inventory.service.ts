@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { notifyLowStock } from "@/services/notification.service";
 
 export async function listInventory(filters: { lowStockOnly?: boolean }) {
   const variants = await db.productVariant.findMany({
@@ -70,4 +71,13 @@ export async function adjustStock(
       },
     });
   });
+
+  if (delta < 0) {
+    const current = await db.productVariant.findUnique({ where: { id: variantId } });
+    if (current && current.stockQuantity <= current.lowStockThreshold) {
+      await notifyLowStock(variantId).catch((error: unknown) => {
+        console.error("notifyLowStock failed", error);
+      });
+    }
+  }
 }

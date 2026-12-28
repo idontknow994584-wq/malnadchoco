@@ -27,6 +27,7 @@ export interface PublicSettings {
   pickupLeadTimeHours: number;
   pickupBookingWindowDays: number;
   reservationMinutes: number;
+  emailToggles: Record<string, boolean>;
 }
 
 const DEFAULT_SETTINGS: PublicSettings = {
@@ -47,6 +48,16 @@ const DEFAULT_SETTINGS: PublicSettings = {
   pickupLeadTimeHours: 24,
   pickupBookingWindowDays: 14,
   reservationMinutes: 15,
+  emailToggles: {
+    ORDER_PREPARING: false,
+    ORDER_READY: true,
+    ORDER_CANCELLED: true,
+    REFUND_INITIATED: true,
+    REFUND_PROCESSED: true,
+    LATE_PAYMENT_REFUNDED: true,
+    LOW_STOCK: true,
+    CONTACT_FORM: true,
+  },
 };
 
 /** Reads every Setting row the storefront needs in one query, with safe fallbacks. */
@@ -72,6 +83,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
           "pickup_lead_time_hours",
           "pickup_booking_window_days",
           "reservation_minutes",
+          "email_toggles",
         ],
       },
     },
@@ -105,6 +117,10 @@ export async function getPublicSettings(): Promise<PublicSettings> {
       DEFAULT_SETTINGS.pickupBookingWindowDays,
     ),
     reservationMinutes: get("reservation_minutes", DEFAULT_SETTINGS.reservationMinutes),
+    emailToggles: {
+      ...DEFAULT_SETTINGS.emailToggles,
+      ...get("email_toggles", {}),
+    },
   };
 }
 

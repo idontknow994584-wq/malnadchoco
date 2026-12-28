@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { razorpayProvider } from "@/lib/payments/razorpay-provider";
 import { confirmPayment, processLateRefund } from "@/services/payment.service";
+import {
+  notifyOrderConfirmed,
+  notifyPaymentIssue,
+  notifyRefund,
+} from "@/services/notification.service";
 
 /**
  * Build Spec Section 14.3. The independent backup to the browser's
@@ -63,8 +68,26 @@ export async function POST(request: Request) {
               amountPaise: payment.amountPaise,
               currency: payment.currency,
             });
-            if (result.status === "late_refund_required") {
-              await processLateRefund(result.orderId, result.paymentId);
+            // Best-effort: must never fail the webhook (which would make
+            // Razorpay retry a payment that's already genuinely confirmed).
+            try {
+              if (result.status === "late_refund_required") {
+                await processLateRefund(result.orderId, result.paymentId);
+              } else if (
+                result.status === "confirmed" ||
+                result.status === "late_reconfirmed"
+              ) {
+                await notifyOrderConfirmed(result.orderId);
+              } else if (result.status === "already_confirmed") {
+                await notifyOrderConfirmed(payment.orderId);
+              } else if (result.status === "amount_mismatch") {
+                await notifyPaymentIssue(
+                  result.orderId,
+                  "A payment's amount or currency didn't match its order and was flagged for manual review.",
+                );
+              }
+            } catch (notifyError) {
+              console.error("Post-confirmation notification failed", notifyError);
             }
           }
         }
@@ -85,7 +108,7 @@ export async function POST(request: Request) {
 
       case "refund.processed": {
         const entity = payload.payload.refund.entity;
-        await db.$transaction(async (tx) => {
+        const { orderId, refundAmountPaise } = await db.$transaction(async (tx) => {
           const refund = await tx.refund.update({
             where: { providerRefundId: entity.id },
             data: { status: "PROCESSED" },
@@ -112,7 +135,13 @@ export async function POST(request: Request) {
                 refundedPaise >= payment.amountPaise ? "REFUNDED" : "PARTIALLY_REFUNDED",
             },
           });
+          return { orderId: refund.orderId, refundAmountPaise: refund.amountPaise };
         });
+        try {
+          await notifyRefund(orderId, refundAmountPaise, true);
+        } catch (notifyError) {
+          console.error("notifyRefund failed", notifyError);
+        }
         break;
       }
 

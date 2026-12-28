@@ -9,6 +9,7 @@ import { getCurrentCart } from "@/services/cart.service";
 import { getPublicSettings } from "@/services/content.service";
 import { CheckoutError, createOrder } from "@/services/order.service";
 import { releaseOrderImmediately } from "@/services/reservation.service";
+import { notifyLowStock } from "@/services/notification.service";
 
 const bodySchema = z.object({
   customer: z.object({
@@ -86,6 +87,12 @@ export async function POST(request: Request) {
         attemptNumber: 1,
       },
     });
+
+    for (const variantId of result.lowStockVariantIds) {
+      notifyLowStock(variantId).catch((error: unknown) => {
+        console.error("notifyLowStock failed", error);
+      });
+    }
 
     return NextResponse.json({
       orderNumber: result.orderNumber,

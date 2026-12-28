@@ -22,6 +22,8 @@
     "@node-rs/argon2": "^2.2.2",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "@react-email/components": "^1.0.12",
+    "@react-email/render": "^2.3.2",
     "cloudinary": "^2.12.1",
     "csv-parse": "^7.0.3",
     "next": "16.5.3",
@@ -33,6 +35,7 @@
     "react-dom": "19.3.1",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
+    "resend": "^6.51.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {

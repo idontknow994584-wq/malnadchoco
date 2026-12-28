@@ -15,7 +15,16 @@ import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 const port = Number(process.env.DEV_DB_PORT ?? 15432);
 
 const db = new PGlite();
-const server = new PGLiteSocketServer({ db, port, host: "127.0.0.1" });
+const server = new PGLiteSocketServer({
+  db,
+  port,
+  host: "127.0.0.1",
+  // Prisma's pg adapter pools multiple concurrent connections; the
+  // socket server defaults to 1 and drops the rest ("server has closed
+  // the connection"). Queries are still serialized through PGlite's
+  // internal query queue, so this is safe for single-process dev use.
+  maxConnections: 10,
+});
 
 await server.start();
 console.log(

@@ -1,9 +1,10 @@
-import { randomBytes, createHash } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { addPaise, multiplyPaise } from "@/lib/money";
 import { calculateOrderTax } from "@/lib/tax";
 import { checkLeadTimeAndWindow, isBlackoutDate } from "@/lib/slots";
 import { formatOrderNumber } from "@/lib/order-number";
+import { computeAccessToken, hashAccessToken } from "@/lib/auth/access-token";
 import { releaseExpiredReservations } from "@/services/reservation.service";
 
 const ORDER_PREFIX = "ORD";
@@ -45,10 +46,7 @@ export interface CheckoutResult {
   accessToken: string;
   totalPaise: number;
   reservationExpiresAt: Date;
-}
-
-function hashToken(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
+  lowStockVariantIds: string[];
 }
 
 /**
@@ -174,8 +172,13 @@ export async function createOrder(
     throw new CheckoutError("PICKUP_SLOT_INVALID", "This pickup slot no longer exists.");
   }
 
-  const accessToken = randomBytes(32).toString("base64url");
-  const accessTokenHash = hashToken(accessToken);
+  // Generate the id upfront so the access token (re-derivable from
+  // id+nonce+pepper, see lib/auth/access-token.ts) can be computed before
+  // the row is created, same pattern as the pickup token.
+  const orderId = randomUUID();
+  const accessNonce = randomBytes(16).toString("base64url");
+  const accessToken = computeAccessToken(orderId, accessNonce);
+  const accessTokenHash = hashAccessToken(accessToken);
   const reservationExpiresAt = new Date(
     Date.now() + settings.reservationMinutes * 60 * 1000,
   );
@@ -224,7 +227,9 @@ export async function createOrder(
 
     const order = await tx.order.create({
       data: {
+        id: orderId,
         orderNumber,
+        accessNonce,
         accessTokenHash,
         customerName: customer.name,
         customerEmail: customer.email,
@@ -286,12 +291,26 @@ export async function createOrder(
     return order;
   });
 
+  // Checked after commit (outside the transaction, so a slow email send
+  // never holds the stock-reservation row locks) and left for the caller
+  // to notify about, to avoid a circular import with notification.service.ts
+  // (which itself needs order.service.ts to re-derive access tokens).
+  const lowStockVariantIds: string[] = [];
+  for (const { item } of lineTotals) {
+    if (!item.variant.trackInventory) continue;
+    const current = await db.productVariant.findUnique({ where: { id: item.variantId } });
+    if (current && current.stockQuantity <= current.lowStockThreshold) {
+      lowStockVariantIds.push(item.variantId);
+    }
+  }
+
   return {
     orderId: result.id,
     orderNumber: result.orderNumber,
     accessToken,
     totalPaise: result.totalPaise,
     reservationExpiresAt,
+    lowStockVariantIds,
   };
 }
 
@@ -301,7 +320,7 @@ export async function createOrder(
  * admin session tokens work.
  */
 export async function getOrderByAccessToken(token: string) {
-  const accessTokenHash = hashToken(token);
+  const accessTokenHash = hashAccessToken(token);
   return db.order.findUnique({
     where: { accessTokenHash },
     include: {
@@ -309,4 +328,17 @@ export async function getOrderByAccessToken(token: string) {
       pickupLocation: true,
     },
   });
+}
+
+/**
+ * Re-derives the plaintext access token from an order's stored nonce —
+ * used when sending the confirmation email from a code path (e.g. the
+ * Razorpay webhook) that never saw the original plaintext token.
+ */
+export async function getAccessTokenForOrder(orderId: string): Promise<string> {
+  const order = await db.order.findUniqueOrThrow({
+    where: { id: orderId },
+    select: { accessNonce: true },
+  });
+  return computeAccessToken(orderId, order.accessNonce);
 }

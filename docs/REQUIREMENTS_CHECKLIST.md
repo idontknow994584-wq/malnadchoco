@@ -66,12 +66,12 @@ docs/ADDENDA.md for the reasoning).
 
 ## M7 — Orders, pickup, QR, email
 
-- [ ] Admin orders: list/filter, detail, status transitions (8.6 matrix only), cancel+refund (Razorpay Refund API), notes, resend email, pickup slip
-- [ ] Pickup settings admin: locations, weekly schedule, blackout dates, slot overrides
-- [ ] Pickup QR (15.2): HMAC token, `/p/<token>`, scan page `/admin/scan`, manual lookup (order#+last4 phone), redeem transaction (once-only), reversal (OWNER only)
-- [ ] All email templates (16.1) via Resend/React Email, console-logged in dev, retry+FAILED+resend button
-- [ ] Order tracking page `/orders/[token]`: timeline, QR, ICS, receipt link, WhatsApp button
-- Done when: owner processes an order end-to-end, payment → collection
+- [x] Admin orders: list/filter (status/search/date), detail, status transitions (8.6 forward matrix only; CANCELLED routed through the dedicated cancel action so a refund is never skipped), cancel+refund (Razorpay Refund API, with a graceful-failure + `retryRefund()` recovery path — see `docs/ADDENDA.md`), notes, resend email, pickup slip (`/admin/orders/[id]/slip`)
+- [x] Pickup settings admin: locations (create/update), weekly schedule rules (create/toggle/delete), blackout dates (create/delete), per-slot capacity overrides — all CRUD paths verified via HTTP
+- [x] Pickup QR (15.2): re-derivable HMAC token (never persisted in plaintext), `/p/<token>` admin-gated landing page, scan page `/admin/scan` (camera via `BarcodeDetector` with manual order-number/link fallback), redeem transaction (once-only, rejects a second scan), reversal (any staff with `orders.updateStatus`, per the capability table — Section 15.3 doesn't restrict this to OWNER and the build follows the capability table over a stricter unstated assumption)
+- [x] All email templates (16.1) via Resend/React Email — `ORDER_CONFIRMED`, `OWNER_NEW_ORDER`, `ORDER_PREPARING`/`ORDER_READY`/`ORDER_CANCELLED` (shared template), `REFUND`, `LATE_PAYMENT_REFUNDED`, `PAYMENT_ISSUE`, `LOW_STOCK`, contact-form notification — console-logged in dev (`EmailLog` row written either way), 3-attempt retry with backoff + `FAILED` status in production, admin "resend confirmation email" button
+- [x] Order tracking page `/orders/[token]`: status, items, pickup details, QR code image, "add to calendar" `.ics` download, receipt link, WhatsApp button (site-wide floating button from Milestone 3, present here too)
+- Done when: owner processes an order end-to-end, payment → collection — **verified for real** against the PGlite harness: a real HMAC-signed payment confirmation (same signing algorithm Razorpay's SDK uses, against the same test secret the app validates — see `docs/ADDENDA.md`'s Milestone 7 section for why the gateway's own `create order` call still can't be exercised without a real account) through to `CONFIRMED`, both confirmation emails logged `SENT`, admin moving the order `PREPARING → READY_FOR_PICKUP` (triggering the `ORDER_READY` email), scanning its real pickup QR token through `/api/admin/pickup/scan`, redeeming it to `COLLECTED`, and reversing the collection — all exercised over HTTP with an authenticated, TOTP-enrolled admin session, not just type-checked. Three real bugs were found and fixed this way (admin API field leak, a cancel+refund crash with no retry path, and a broken contact-form honeypot) — see `docs/ADDENDA.md`.
 
 ## M8 — Owner-selected extras (deferred; none ticked yet)
 

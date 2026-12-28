@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { randomBytes, createHash, createHmac } from "node:crypto";
 import { env } from "@/lib/env";
+import { notifyLatePaymentRefunded } from "@/services/notification.service";
 
 export class PaymentServiceError extends Error {
   constructor(
@@ -264,4 +265,6 @@ export async function processLateRefund(
       },
     });
   });
+
+  await notifyLatePaymentRefunded(orderId);
 }
