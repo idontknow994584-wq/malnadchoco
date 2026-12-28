@@ -1,0 +1,108 @@
+# Requirements Checklist
+
+Brand: **Choco Brand** (placeholder, see docs/OPEN_INPUTS.md) · Domain: **liken.store**
+Market: India · Currency: INR · Fulfilment: pickup only, one location (default)
+
+Every row = a required item, its milestone, and how it gets verified. Built
+per the spec's locked [DEFAULT] decisions (Sections 1–21); Section 22 was
+blank, so ★ defaults are used throughout and extras are deferred to M8 (see
+docs/ADDENDA.md for the reasoning).
+
+## M1 — Foundation
+
+- [x] Next.js (App Router) + TypeScript strict + Tailwind + ESLint/Prettier/Husky — `npm run lint`, `npm run typecheck`
+- [x] GitHub Actions CI: lint, type-check, test on every PR
+- [x] Prisma wired for Supabase (pooled DATABASE_URL at runtime via `@prisma/adapter-pg`, direct DIRECT_URL for CLI/migrations in `prisma.config.ts`) — schema stub only, real connection pending a real Supabase project
+- [x] Zod-validated env loading, fails fast on missing var
+- [x] `/api/health` endpoint (DB connectivity, no secrets) — verified it starts clean and reports 503 "unreachable" against a fake DB, as designed
+- Done when: app runs locally, CI passes, DB connection verified — **first two done; DB connection needs the owner's real Supabase project (Section 21.1) to fully verify**
+
+## M2 — Data
+
+- [ ] Full Prisma schema (Section 7): all tables, enums, UUID PKs, createdAt/updatedAt, soft delete via deletedAt, FKs + indexes on FKs/slug/orderNumber/status/date fields
+- [ ] Money/tax helpers (`lib/money.ts`, `lib/tax.ts`) — integer paise only, GST-inclusive rounding — unit tested
+- [ ] `prisma/seed.ts`: 1 OWNER (env/one-time, never hardcoded), 5 categories, 12 sample products w/ variants+images, 1 pickup location (Mon–Sat), default settings, content page stubs, 1 banner
+- Done when: migrations apply to empty DB, seed runs, helper tests pass
+
+## M3 — Storefront (read-only)
+
+- [ ] Theme tokens (Section 3.2 palette, Playfair Display + Inter, 12px radius) as CSS vars/Tailwind theme
+- [ ] Homepage sections in order (11.2): announcement bar, header, hero, categories, best sellers, featured, promo banner, about snippet, testimonials, Instagram tiles, pickup strip, footer — optional sections render empty-safe if no content
+- [ ] Catalogue: grid, category/price/dietary filters, sort (newest/price/popularity), search, URL-driven filter state, sold-out labels
+- [ ] Product page: gallery, variant selector, stock messaging, description/ingredients/allergens/storage/nutrition sections, related products, sticky mobile add-to-cart
+- [ ] Content pages (About, Contact, Privacy, Terms, Refund, Cancellation) from `ContentPage`, Markdown sanitised
+- [ ] SEO: sitemap.xml, robots.txt, canonical URLs, OG tags, JSON-LD (Organization/LocalBusiness/Product)
+- [ ] Loading/empty/error states, custom 404, accessibility pass (WCAG 2.1 AA target)
+- Done when: real DB products render on responsive pages (360/768/1024/1280)
+
+## M4 — Cart and checkout (no payment)
+
+- [ ] Cart: httpOnly cookie session, server-calculated totals, 30-day persistence
+- [ ] Pickup: dates/slots APIs, lead time + booking window + blackout + capacity enforcement
+- [ ] Checkout transaction (8.3): load+validate cart → reserve stock atomically → validate+reserve slot atomically → create Order (PENDING_PAYMENT) + snapshots → reservationExpiresAt = +15min → InventoryMovement + OrderStatusHistory rows
+- [ ] Reservation expiry: lazy release at checkout/slot/stock queries + `/api/cron/release-expired` safety net
+- Done when: customer reaches the pay step with stock/slot correctly reserved and released on expiry
+
+## M5 — Admin foundation
+
+- [ ] Admin auth: argon2id, account lockout (5 attempts/15min), DB-backed sessions (httpOnly/Secure/SameSite=Lax/__Host-), idle 12h/absolute 7d, TOTP 2FA mandatory for OWNER + 10 recovery codes
+- [ ] Roles OWNER/MANAGER/STAFF enforced via `requireRole()` server-side on every route/action (Section 9.2 matrix)
+- [ ] Dashboard shell, sidebar nav (mobile-usable), global search by order #/phone
+- [ ] Products/variants/images CRUD, Cloudinary signed uploads, categories CRUD, inventory table + adjustment + history, CSV import (dry-run preview) + export
+- Done when: owner manages catalogue without code; role checks tested (401/403)
+
+## M6 — Payments
+
+- [ ] `PaymentProvider` interface + `RazorpayProvider` (createOrder/verifyPayment/verifyWebhook/refund)
+- [ ] `/api/checkout` → Razorpay order creation → Checkout → `/api/payments/verify` (HMAC, timing-safe)
+- [ ] Webhook: raw body, HMAC verify, idempotent by `x-razorpay-event-id`, handles payment.authorized/captured/failed, order.paid, refund.created/processed/failed
+- [ ] Single `confirmPayment()` used by both verify and webhook, row-locked, idempotent
+- [ ] Late-payment re-reserve-or-refund logic (8.5)
+- [ ] Receipts: email + printable `/orders/[token]/receipt`
+- Done when: test transactions create/confirm orders; all Section 14.4 scenarios pass
+
+## M7 — Orders, pickup, QR, email
+
+- [ ] Admin orders: list/filter, detail, status transitions (8.6 matrix only), cancel+refund (Razorpay Refund API), notes, resend email, pickup slip
+- [ ] Pickup settings admin: locations, weekly schedule, blackout dates, slot overrides
+- [ ] Pickup QR (15.2): HMAC token, `/p/<token>`, scan page `/admin/scan`, manual lookup (order#+last4 phone), redeem transaction (once-only), reversal (OWNER only)
+- [ ] All email templates (16.1) via Resend/React Email, console-logged in dev, retry+FAILED+resend button
+- [ ] Order tracking page `/orders/[token]`: timeline, QR, ICS, receipt link, WhatsApp button
+- Done when: owner processes an order end-to-end, payment → collection
+
+## M8 — Owner-selected extras (deferred; none ticked yet)
+
+- [ ] Reports/dashboard analytics + CSV export (13.9) — _build regardless, required by Section 1.1_
+- [ ] Banners/content editor/announcement/testimonials/Instagram admin (13.8) — _build regardless, required by Section 1.1_
+- [ ] Product & website QR generator `/admin/qr` (15.1) — optional, not yet requested
+- [ ] QR redirect-link tracking (`/q/[code]`, QrLink table) — optional, not yet requested
+- [ ] GA4 analytics — optional, off by default, no measurement ID supplied
+- [ ] Extra payment methods (direct UPI, cash-at-pickup, Razorpay QR) — feature flags, OFF
+- [ ] Settings/users pages, audit log viewer — _build regardless, required by Section 1.1_
+- Done when: every item actually requested by the owner works and is tested; items not requested stay flagged off
+
+## M9 — Hardening
+
+- [ ] Full automated test suite (Section 19.1): unit, integration (parallel checkout/slot races, webhook idempotency, expiry release, refund caps, role 401/403, guest-order isolation), E2E (Playwright, Razorpay mocked), security (XSS/rate-limit/CSRF/upload limits), responsive+axe accessibility scan
+- [ ] Security headers, HSTS, CSP, rate limits per Section 9.4
+- [ ] Performance: LCP < 2.5s, CLS < 0.1, Lighthouse ≥ 90 (Perf/A11y/SEO) on home + product
+- Done when: all required tests pass, Lighthouse targets met
+
+## M10 — Deployment
+
+- [ ] Owner-owned accounts created (GitHub/Vercel/Supabase/Cloudinary/Razorpay/Resend/Upstash/registrar for liken.store)
+- [ ] Production DB (Mumbai region), migrations deployed, one-time OWNER account script
+- [ ] Vercel project (Mumbai function region if available), env vars in dashboard only, domain attached + HTTPS
+- [ ] Cron for `/api/cron/release-expired`, Razorpay webhook configured + live keys (only after explicit owner approval), Resend domain DNS (SPF/DKIM/DMARC)
+- [ ] Smoke test: browse → order → small real payment (owner-authorised) → emails → QR scan → refund
+- [ ] Uptime + error monitoring + backups on; ADMIN_GUIDE.md handed over
+- Done when: production verified, owner handover documented
+
+## Never-violate rules (apply across all milestones)
+
+- Server is sole authority on price/stock/tax/total (8.2) — client input never trusted
+- Money as integer paise everywhere (no floats)
+- Order status / payment status kept as separate fields, never merged
+- Stock and pickup slots can never go negative or double-book (atomic conditional updates)
+- No live payment keys / paid plans / production deploy without explicit owner approval
+- No invented legal/tax/food-safety/privacy/refund wording — placeholders + admin warning only

@@ -1,0 +1,86 @@
+# Addenda and conflicts
+
+Per Section 23.1 rule 5: conflicts between Section 22 and Sections 1–21 must
+be listed before M1 starts, and (rule 6) ticked options needing unspecified
+design decisions get a short note here.
+
+## Conflicts found
+
+None. The Owner Decision Sheet (Section 22) was returned essentially blank,
+with a single explicit instruction outside the form: the domain should be
+**liken.store**. That is a text decision (O1/O2), not a conflict with
+Sections 1–21 — the spec already lists `.store` as one of the acceptable
+extensions in O1, just not the ★ default. No other conflicts exist because
+no other box was ticked against a locked [DEFAULT] decision.
+
+## Design notes for untouched/ambiguous choices
+
+1. **Scope of "Section 22 blank" interpretation.** Taken literally, "unticked
+   means do not build" would remove most of the optional/presentational
+   feature lists in Section 22 (catalogue filters, homepage sections, etc.).
+   But Sections 1–21 already mandate most of these as [DEFAULT]/in-scope
+   (e.g. category/price/dietary filters and search are required by Section
+   11.3; hero banner, category tiles, best sellers, footer are required by
+   Section 11.2's base layout). Decision: build everything Sections 1–21
+   mark as in-scope or [DEFAULT] regardless of Section 22's blank checkboxes.
+   Section 22 is treated purely as a _customization and extras_ layer: where
+   it offers a true opt-in extra not otherwise required (GA analytics, QR
+   redirect links with scan tracking, extra pickup locations, extra payment
+   methods, product/website QR generator, testimonials/Instagram sections),
+   we leave those OFF/not built until the owner asks for them (tracked as
+   M8 candidates). This is the "safest option" per Section 0 rule 9: it
+   keeps v1 functionally complete without guessing at extras the owner may
+   not want to pay for or maintain.
+
+2. **Homepage optional sections** (testimonials, Instagram tiles, promo
+   banner, festival collection): per Section 11.2, these "render only if
+   enabled in the owner decision sheet and have content." Since none were
+   ticked, they are built as dormant/empty-safe components (render nothing
+   if no content exists) rather than left out of the codebase entirely —
+   this keeps the admin ready to turn them on later without a code change.
+
+3. **Payment gateway**: Razorpay (★ default), test mode only. No addendum
+   needed since no other gateway was requested.
+
+4. **Technology stack**: Section 4/O6 stack approved by default (Next.js,
+   PostgreSQL on Supabase, Prisma, Vercel, Cloudinary, Resend, Razorpay,
+   Upstash). No deviation requested.
+
+## Dependency note: Prisma pinned to 7.10.1, not the 8.0.1 "latest"
+
+At install time, the `prisma` CLI's `latest` dist-tag is 8.0.1, but
+`@prisma/client` has no published 8.0.1 (its `latest` is still 7.10.1).
+Running a CLI major version ahead of the client package risks generating
+code the client can't run. Both packages are pinned to **7.10.1** instead,
+the last version where CLI and client match. `npm audit` reports 4 high
+severity advisories (`effect` ReDoS, `mysql2` SQL injection) that only exist
+in the Prisma CLI's own transitive dependencies (used for its multi-database
+tooling) — not reachable from this app's code, which only uses PostgreSQL
+through the generated client at runtime. CI's `npm audit` step is
+non-blocking for this reason. Revisit the Prisma pin once `@prisma/client`
+publishes a matching 8.x release.
+
+## Next.js version note: Cache Components (16.5.3) and `proxy.ts`
+
+`create-next-app` scaffolded Next.js 16.5.3, which ships two changes newer
+than older documentation assumes:
+
+- **`cacheComponents: true` / `partialPrefetching: true`** (next.config.ts):
+  data fetching is **dynamic by default** everywhere, and caching is opt-in
+  per component/function via the `"use cache"` directive + `cacheLife()`.
+  This is actually safer for this build than the old implicit-caching
+  model — cart, checkout, orders and admin routes stay dynamic with no
+  extra work. For Section 10's "public catalogue GETs may be cached for 60
+  seconds," Milestone 3 will wrap those reads in `"use cache"` with a
+  60-second `cacheLife`, not a route-level `revalidate` export.
+- **`middleware.ts` is deprecated in favour of `proxy.ts`** (same API,
+  function renamed `middleware` → `proxy`). This project uses `src/proxy.ts`
+  from the start rather than building on a convention already slated for
+  removal.
+
+## Paid services requiring owner approval before activation
+
+Listed in full in docs/OPEN_INPUTS.md. Summary: Vercel, Supabase, Cloudinary,
+Razorpay, Resend, Upstash, domain registrar for liken.store — all owner-owned
+accounts, all started on free/test tiers, no paid plan or live key without
+explicit sign-off.
