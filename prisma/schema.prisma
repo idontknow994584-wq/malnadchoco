@@ -1,7 +1,8 @@
-// Chocolate store (Liken) data model.
-// Full schema lands in Milestone 2 (Build Spec Section 7). This is the
-// Milestone 1 stub: just enough for the generator/datasource to be wired
-// up and for `prisma db execute` / a raw `SELECT 1` to prove connectivity.
+// Chocolate store (Liken) data model — Build Spec Section 7.
+// All primary keys are UUIDs. All tables have createdAt/updatedAt unless
+// noted. Money columns are integer paise and end in "Paise". Never
+// hard-delete financial records or products that appear in orders — use
+// deletedAt (soft delete) instead.
 
 generator client {
   provider = "prisma-client-js"
@@ -9,4 +10,544 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Admin / auth
+// ---------------------------------------------------------------------------
+
+enum AdminRole {
+  OWNER
+  MANAGER
+  STAFF
+}
+
+model AdminUser {
+  id               String    @id @default(uuid())
+  name             String
+  email            String    @unique
+  passwordHash     String
+  role             AdminRole
+  isActive         Boolean   @default(true)
+  totpSecretEnc    String?
+  totpEnabled      Boolean   @default(false)
+  failedLoginCount Int       @default(0)
+  lockedUntil      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  sessions           AdminSession[]
+  recoveryCodes      AdminRecoveryCode[]
+  inventoryMovements InventoryMovement[]
+  collectedOrders    Order[]              @relation("CollectedByAdmin")
+  statusChanges      OrderStatusHistory[]
+  refundsInitiated   Refund[]
+  auditLogs          AuditLog[]
+
+  @@index([email])
+}
+
+// Hashed single-use TOTP recovery codes for OWNER 2FA enrolment.
+model AdminRecoveryCode {
+  id        String    @id @default(uuid())
+  adminId   String
+  admin     AdminUser @relation(fields: [adminId], references: [id])
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([adminId])
+}
+
+model AdminSession {
+  id        String    @id @default(uuid())
+  adminId   String
+  admin     AdminUser @relation(fields: [adminId], references: [id])
+  tokenHash String    @unique
+  expiresAt DateTime
+  ip        String?
+  userAgent String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([adminId])
+  @@index([expiresAt])
+}
+
+// ---------------------------------------------------------------------------
+// Catalogue
+// ---------------------------------------------------------------------------
+
+model Category {
+  id          String   @id @default(uuid())
+  name        String
+  slug        String   @unique
+  description String?
+  imageUrl    String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  products Product[]
+
+  @@index([slug])
+}
+
+enum DietaryMark {
+  VEG
+  NON_VEG
+}
+
+model Product {
+  id                  String      @id @default(uuid())
+  categoryId          String
+  category            Category    @relation(fields: [categoryId], references: [id])
+  name                String
+  slug                String      @unique
+  shortDescription    String?
+  description         String?
+  ingredients         String?
+  allergens           String?
+  storageInstructions String?
+  shelfLifeDays       Int?
+  nutritionInfo       String?
+  dietaryMark         DietaryMark @default(VEG)
+  gstRateBps          Int         @default(0)
+  hsnCode             String?
+  isFeatured          Boolean     @default(false)
+  isBestSeller        Boolean     @default(false)
+  isActive            Boolean     @default(true)
+  seoTitle            String?
+  seoDescription      String?
+  deletedAt           DateTime?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  variants   ProductVariant[]
+  images     ProductImage[]
+  orderItems OrderItem[]
+
+  @@index([categoryId])
+  @@index([slug])
+  @@index([isActive])
+  @@index([deletedAt])
+}
+
+model ProductVariant {
+  id                String    @id @default(uuid())
+  productId         String
+  product           Product   @relation(fields: [productId], references: [id])
+  name              String
+  sku               String    @unique
+  weightGrams       Int?
+  flavour           String?
+  pricePaise        Int
+  mrpPaise          Int?
+  stockQuantity     Int       @default(0)
+  trackInventory    Boolean   @default(true)
+  lowStockThreshold Int       @default(5)
+  isActive          Boolean   @default(true)
+  sortOrder         Int       @default(0)
+  deletedAt         DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  cartItems          CartItem[]
+  orderItems         OrderItem[]
+  inventoryMovements InventoryMovement[]
+
+  @@index([productId])
+  @@index([sku])
+  @@index([deletedAt])
+}
+
+model ProductImage {
+  id        String   @id @default(uuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  url       String
+  publicId  String
+  altText   String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([productId])
+}
+
+enum InventoryReason {
+  MANUAL_ADD
+  MANUAL_REMOVE
+  ORDER_RESERVED
+  ORDER_RELEASED
+  CORRECTION
+}
+
+model InventoryMovement {
+  id        String          @id @default(uuid())
+  variantId String
+  variant   ProductVariant  @relation(fields: [variantId], references: [id])
+  delta     Int
+  reason    InventoryReason
+  orderId   String?
+  order     Order?          @relation(fields: [orderId], references: [id])
+  adminId   String?
+  admin     AdminUser?      @relation(fields: [adminId], references: [id])
+  note      String?
+  createdAt DateTime        @default(now())
+
+  @@unique([orderId, variantId, reason])
+  @@index([variantId])
+  @@index([orderId])
+}
+
+// ---------------------------------------------------------------------------
+// Cart
+// ---------------------------------------------------------------------------
+
+model Cart {
+  id           String   @id @default(uuid())
+  sessionToken String   @unique
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  items CartItem[]
+
+  @@index([sessionToken])
+  @@index([expiresAt])
+}
+
+model CartItem {
+  id        String         @id @default(uuid())
+  cartId    String
+  cart      Cart           @relation(fields: [cartId], references: [id])
+  variantId String
+  variant   ProductVariant @relation(fields: [variantId], references: [id])
+  quantity  Int
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@unique([cartId, variantId])
+  @@index([cartId])
+  @@index([variantId])
+}
+
+// ---------------------------------------------------------------------------
+// Pickup
+// ---------------------------------------------------------------------------
+
+model PickupLocation {
+  id        String   @id @default(uuid())
+  name      String
+  address   String
+  phone     String?
+  mapUrl    String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  schedules PickupSchedule[]
+  blackouts PickupBlackout[]
+  slots     PickupSlot[]
+  orders    Order[]
+}
+
+model PickupSchedule {
+  id              String         @id @default(uuid())
+  locationId      String
+  location        PickupLocation @relation(fields: [locationId], references: [id])
+  weekday         Int // 0 (Sunday) to 6 (Saturday)
+  opensAt         String // "10:00"
+  closesAt        String // "19:00"
+  slotMinutes     Int            @default(60)
+  capacityPerSlot Int            @default(5)
+  isActive        Boolean        @default(true)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([locationId])
+}
+
+model PickupBlackout {
+  id         String         @id @default(uuid())
+  locationId String
+  location   PickupLocation @relation(fields: [locationId], references: [id])
+  date       DateTime       @db.Date
+  reason     String?
+  createdAt  DateTime       @default(now())
+
+  @@index([locationId])
+  @@index([date])
+}
+
+model PickupSlot {
+  id          String         @id @default(uuid())
+  locationId  String
+  location    PickupLocation @relation(fields: [locationId], references: [id])
+  date        DateTime       @db.Date
+  startTime   String
+  endTime     String
+  capacity    Int
+  bookedCount Int            @default(0)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  orders Order[]
+
+  @@unique([locationId, date, startTime])
+  @@index([locationId, date])
+}
+
+// ---------------------------------------------------------------------------
+// Orders
+// ---------------------------------------------------------------------------
+
+enum PaymentStatus {
+  CREATED
+  PENDING
+  SUCCESS
+  FAILED
+  EXPIRED
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  PREPARING
+  READY_FOR_PICKUP
+  COLLECTED
+  CANCELLED
+  EXPIRED
+}
+
+model Order {
+  id                   String         @id @default(uuid())
+  orderNumber          String         @unique
+  accessTokenHash      String         @unique
+  customerName         String
+  customerEmail        String
+  customerPhone        String
+  customerNotes        String?
+  subtotalPaise        Int
+  discountPaise        Int            @default(0)
+  taxPaise             Int            @default(0)
+  totalPaise           Int
+  currency             String         @default("INR")
+  paymentStatus        PaymentStatus  @default(CREATED)
+  orderStatus          OrderStatus    @default(PENDING_PAYMENT)
+  pickupLocationId     String
+  pickupLocation       PickupLocation @relation(fields: [pickupLocationId], references: [id])
+  pickupSlotId         String
+  pickupSlot           PickupSlot     @relation(fields: [pickupSlotId], references: [id])
+  pickupDateSnapshot   DateTime       @db.Date
+  pickupStartSnapshot  String
+  pickupEndSnapshot    String
+  pickupNonce          String?
+  pickupTokenHash      String?        @unique
+  pickupTokenIssuedAt  DateTime?
+  collectedAt          DateTime?
+  collectedByAdminId   String?
+  collectedByAdmin     AdminUser?     @relation("CollectedByAdmin", fields: [collectedByAdminId], references: [id])
+  reservationExpiresAt DateTime?
+  cancelledAt          DateTime?
+  cancelReason         String?
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  items              OrderItem[]
+  payments           Payment[]
+  refunds            Refund[]
+  statusHistory      OrderStatusHistory[]
+  inventoryMovements InventoryMovement[]
+  emailLogs          EmailLog[]
+
+  @@index([orderNumber])
+  @@index([paymentStatus])
+  @@index([orderStatus])
+  @@index([pickupSlotId])
+  @@index([pickupDateSnapshot])
+  @@index([reservationExpiresAt])
+  @@index([customerEmail])
+  @@index([customerPhone])
+}
+
+model OrderItem {
+  id                 String         @id @default(uuid())
+  orderId            String
+  order              Order          @relation(fields: [orderId], references: [id])
+  productId          String
+  product            Product        @relation(fields: [productId], references: [id])
+  variantId          String
+  variant            ProductVariant @relation(fields: [variantId], references: [id])
+  nameSnapshot       String
+  variantSnapshot    String
+  skuSnapshot        String
+  unitPricePaise     Int
+  gstRateBpsSnapshot Int
+  quantity           Int
+  lineTotalPaise     Int
+  createdAt          DateTime       @default(now())
+
+  @@index([orderId])
+  @@index([productId])
+  @@index([variantId])
+}
+
+model Payment {
+  id                String        @id @default(uuid())
+  orderId           String
+  order             Order         @relation(fields: [orderId], references: [id])
+  provider          String        @default("RAZORPAY")
+  providerOrderId   String        @unique
+  providerPaymentId String?       @unique
+  method            String?
+  amountPaise       Int
+  currency          String        @default("INR")
+  status            PaymentStatus @default(CREATED)
+  failureReason     String?
+  signatureVerified Boolean       @default(false)
+  attemptNumber     Int           @default(1)
+  rawResponse       Json?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  refunds Refund[]
+
+  @@index([orderId])
+  @@index([providerOrderId])
+  @@index([providerPaymentId])
+  @@index([status])
+}
+
+model PaymentWebhookEvent {
+  id             String    @id @default(uuid())
+  provider       String    @default("RAZORPAY")
+  eventId        String    @unique
+  eventType      String
+  payload        Json
+  signatureValid Boolean
+  status         String // RECEIVED, PROCESSED, IGNORED, FAILED
+  error          String?
+  receivedAt     DateTime  @default(now())
+  processedAt    DateTime?
+
+  @@index([eventId])
+  @@index([eventType])
+}
+
+enum RefundStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+model Refund {
+  id                 String       @id @default(uuid())
+  paymentId          String
+  payment            Payment      @relation(fields: [paymentId], references: [id])
+  orderId            String
+  order              Order        @relation(fields: [orderId], references: [id])
+  providerRefundId   String       @unique
+  amountPaise        Int
+  reason             String?
+  status             RefundStatus @default(PENDING)
+  initiatedByAdminId String?
+  initiatedByAdmin   AdminUser?   @relation(fields: [initiatedByAdminId], references: [id])
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  @@index([orderId])
+  @@index([paymentId])
+  @@index([status])
+}
+
+model OrderStatusHistory {
+  id               String     @id @default(uuid())
+  orderId          String
+  order            Order      @relation(fields: [orderId], references: [id])
+  fromStatus       String?
+  toStatus         String
+  changedByAdminId String?
+  changedByAdmin   AdminUser? @relation(fields: [changedByAdminId], references: [id])
+  note             String?
+  createdAt        DateTime   @default(now())
+
+  @@index([orderId])
+}
+
+// ---------------------------------------------------------------------------
+// Content / settings
+// ---------------------------------------------------------------------------
+
+model Setting {
+  key       String   @id
+  valueJson Json
+  updatedAt DateTime @updatedAt
+}
+
+enum BannerPlacement {
+  HERO
+  ANNOUNCEMENT
+  PROMO
+}
+
+model Banner {
+  id        String          @id @default(uuid())
+  title     String
+  subtitle  String?
+  imageUrl  String?
+  linkUrl   String?
+  placement BannerPlacement
+  startsAt  DateTime?
+  endsAt    DateTime?
+  isActive  Boolean         @default(true)
+  sortOrder Int             @default(0)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@index([placement])
+  @@index([isActive])
+}
+
+model ContentPage {
+  slug         String   @id
+  title        String
+  bodyMarkdown String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model EmailLog {
+  id                String   @id @default(uuid())
+  orderId           String?
+  order             Order?   @relation(fields: [orderId], references: [id])
+  toEmail           String
+  template          String
+  status            String // SENT, FAILED
+  providerMessageId String?
+  error             String?
+  createdAt         DateTime @default(now())
+
+  @@index([orderId])
+  @@index([status])
+}
+
+model AuditLog {
+  id         String     @id @default(uuid())
+  adminId    String?
+  admin      AdminUser? @relation(fields: [adminId], references: [id])
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  ip         String?
+  createdAt  DateTime   @default(now())
+
+  @@index([adminId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
 }

@@ -78,6 +78,18 @@ than older documentation assumes:
   from the start rather than building on a convention already slated for
   removal.
 
+## Migration generated offline, not yet verified against a live Postgres
+
+No Postgres server (local, Docker, or Supabase) is available in this build
+environment, so the initial migration
+(`prisma/migrations/20261228145321_init/migration.sql`) was generated with
+`prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script`
+rather than `prisma migrate dev`. This is Prisma's own official schema→SQL
+diff engine, so the SQL should be correct, but it has **not been executed
+against a real database**. First thing to do once the owner's Supabase
+project exists: run `npx prisma migrate deploy` (or `migrate dev` locally)
+against it and confirm it applies cleanly before trusting it further.
+
 ## Paid services requiring owner approval before activation
 
 Listed in full in docs/OPEN_INPUTS.md. Summary: Vercel, Supabase, Cloudinary,

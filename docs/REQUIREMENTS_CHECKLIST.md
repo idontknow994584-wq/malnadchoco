@@ -19,10 +19,11 @@ docs/ADDENDA.md for the reasoning).
 
 ## M2 — Data
 
-- [ ] Full Prisma schema (Section 7): all tables, enums, UUID PKs, createdAt/updatedAt, soft delete via deletedAt, FKs + indexes on FKs/slug/orderNumber/status/date fields
-- [ ] Money/tax helpers (`lib/money.ts`, `lib/tax.ts`) — integer paise only, GST-inclusive rounding — unit tested
-- [ ] `prisma/seed.ts`: 1 OWNER (env/one-time, never hardcoded), 5 categories, 12 sample products w/ variants+images, 1 pickup location (Mon–Sat), default settings, content page stubs, 1 banner
-- Done when: migrations apply to empty DB, seed runs, helper tests pass
+- [x] Full Prisma schema (Section 7): all tables, enums, UUID PKs, createdAt/updatedAt, soft delete via deletedAt, FKs + indexes on FKs/slug/orderNumber/status/date fields
+- [x] Money/tax helpers (`lib/money.ts`, `lib/tax.ts`) — integer paise only, GST-inclusive rounding — unit tested (24 tests passing, includes `lib/slots.ts` lead-time/booking-window/blackout logic too)
+- [x] `prisma/seed.ts`: 1 OWNER (env/one-time, never hardcoded), 5 categories, 12 sample products w/ variants+images, 1 pickup location (Mon–Sat), default settings, content page stubs, 1 banner
+- [x] Initial migration generated (`prisma migrate diff`, offline — no live Postgres available in this environment; see `docs/ADDENDA.md`)
+- Done when: migrations apply to empty DB, seed runs, helper tests pass — **helper tests pass; migration apply + seed run are unverified until a real Supabase project exists (owner action, Section 21.1)**
 
 ## M3 — Storefront (read-only)
 
