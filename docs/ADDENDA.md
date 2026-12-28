@@ -60,6 +60,13 @@ through the generated client at runtime. CI's `npm audit` step is
 non-blocking for this reason. Revisit the Prisma pin once `@prisma/client`
 publishes a matching 8.x release.
 
+`@tailwindcss/typography` (latest, 0.5.20) also pulls in a `postcss-selector-parser`
+version flagged for a build-time CPU-exhaustion advisory. No newer release
+fixes it upstream yet. It only ever processes this project's own authored
+Tailwind classes at build time — never user-submitted content — so the
+practical risk is negligible; left as-is rather than pinned to an older,
+also-vulnerable version.
+
 ## Next.js version note: Cache Components (16.5.3) and `proxy.ts`
 
 `create-next-app` scaffolded Next.js 16.5.3, which ships two changes newer
@@ -89,6 +96,35 @@ diff engine, so the SQL should be correct, but it has **not been executed
 against a real database**. First thing to do once the owner's Supabase
 project exists: run `npx prisma migrate deploy` (or `migrate dev` locally)
 against it and confirm it applies cleanly before trusting it further.
+
+## Update (Milestone 3): migration now genuinely verified
+
+The gap above is resolved for the migration specifically. This build
+environment has no Docker and no local Postgres install, so
+`scripts/dev-db.mjs` was added: it boots PGlite (a WASM Postgres) and
+exposes it over the real Postgres wire protocol on `localhost:15432` via
+`@electric-sql/pglite-socket`, so Prisma/`pg` connect to it exactly as they
+would a real server. Using that, the Milestone 2 migration was applied
+with `prisma migrate deploy`, the seed script was run, and the app was
+built and run in production mode (`next build && next start`) against it —
+every storefront route returned 200 with real seeded content (see the
+updated Milestone 3 line in `docs/REQUIREMENTS_CHECKLIST.md`). This is a
+dev/test-only tool, not part of the production stack — Supabase remains
+the real Postgres host, per Section 4. Kept as a devDependency for
+Milestone 9's integration tests, which need a real test database anyway.
+One caveat specific to this harness: PGlite only accepts one connection at
+a time, so verification scripts had to use a connection pool of `max: 1`
+and avoid `Promise.all` of concurrent queries — the app's own code does
+not have this restriction and uses normal concurrent queries freely, since
+a real Supabase/Postgres connection pool handles that fine.
+
+## Milestone 3 UI stubs awaiting later milestones
+
+"Add to Cart" (product page) and the contact form's submit button are
+both present and fully styled, but intentionally disabled with an inline
+note — cart/checkout is Milestone 4, and outbound email is Milestone 7.
+Building a button that looked live but silently did nothing (or hit a
+nonexistent endpoint) seemed worse than an honest "not wired up yet" label.
 
 ## Paid services requiring owner approval before activation
 

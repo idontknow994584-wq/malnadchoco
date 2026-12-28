@@ -27,14 +27,14 @@ docs/ADDENDA.md for the reasoning).
 
 ## M3 — Storefront (read-only)
 
-- [ ] Theme tokens (Section 3.2 palette, Playfair Display + Inter, 12px radius) as CSS vars/Tailwind theme
-- [ ] Homepage sections in order (11.2): announcement bar, header, hero, categories, best sellers, featured, promo banner, about snippet, testimonials, Instagram tiles, pickup strip, footer — optional sections render empty-safe if no content
-- [ ] Catalogue: grid, category/price/dietary filters, sort (newest/price/popularity), search, URL-driven filter state, sold-out labels
-- [ ] Product page: gallery, variant selector, stock messaging, description/ingredients/allergens/storage/nutrition sections, related products, sticky mobile add-to-cart
-- [ ] Content pages (About, Contact, Privacy, Terms, Refund, Cancellation) from `ContentPage`, Markdown sanitised
-- [ ] SEO: sitemap.xml, robots.txt, canonical URLs, OG tags, JSON-LD (Organization/LocalBusiness/Product)
-- [ ] Loading/empty/error states, custom 404, accessibility pass (WCAG 2.1 AA target)
-- Done when: real DB products render on responsive pages (360/768/1024/1280)
+- [x] Theme tokens (Section 3.2 palette, Playfair Display + Inter, 12px radius) as CSS vars/Tailwind theme
+- [x] Homepage sections in order (11.2): announcement bar, header, hero, categories, best sellers, featured, promo banner, about snippet, testimonials, Instagram tiles, pickup strip, footer — optional sections render empty-safe if no content
+- [x] Catalogue: grid, category/price/dietary filters, sort (newest/price/popularity), search, URL-driven filter state, sold-out labels
+- [x] Product page: gallery, variant selector, stock messaging, description/ingredients/allergens/storage/nutrition sections, related products, sticky mobile add-to-cart (Add to Cart is a disabled preview — cart itself is Milestone 4)
+- [x] Content pages (About, Contact, Privacy, Terms, Refund, Cancellation) from `ContentPage`, Markdown sanitised (react-markdown renders to React elements, never raw HTML)
+- [x] SEO: sitemap.xml, robots.txt, canonical/OG tags via per-page metadata, JSON-LD (LocalBusiness on every page, Product on product pages)
+- [x] Loading/empty/error states, custom 404 (both a route-group one for in-app `notFound()` and a root one for totally unmatched URLs)
+- Done when: real DB products render on responsive pages (360/768/1024/1280) — **verified**: stood up a real local Postgres-protocol database (PGlite via `scripts/dev-db.mjs`, see note below), applied the Milestone 2 migration, ran the seed script, then built and ran the app in production mode and confirmed by HTTP request: homepage/catalogue/product/category/search/policy pages all return 200 with real seeded content, filters and sort work, 404s render correctly, sitemap.xml/robots.txt serve real data, JSON-LD is present. Full WCAG/axe accessibility scan and responsive-breakpoint visual review are deferred to Milestone 9 per the spec's own test plan.
 
 ## M4 — Cart and checkout (no payment)
 

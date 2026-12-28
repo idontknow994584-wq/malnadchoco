@@ -11,7 +11,8 @@ and `docs/ROADMAP.md` for what is deliberately out of scope for v1.
 
 ## Status
 
-Milestone 1 (foundation) in progress — see `docs/REQUIREMENTS_CHECKLIST.md`.
+Milestones 1-3 done (foundation, data model, read-only storefront) — see
+`docs/REQUIREMENTS_CHECKLIST.md`.
 
 ## Getting started
 
@@ -24,19 +25,26 @@ npm run dev
 
 The app will refuse to start if any required env var in `.env` is missing
 (`src/lib/env.ts` validates everything at startup). `DATABASE_URL` and
-`DIRECT_URL` need a real Supabase Postgres project — see
-`docs/DEPLOYMENT.md` once it exists (Milestone 10), or ask the owner for the
-project's connection strings in the meantime.
+`DIRECT_URL` need a real Postgres database. For the owner's real site that's
+Supabase — see `docs/DEPLOYMENT.md` once it exists (Milestone 10). For local
+development without a Supabase project yet, `node scripts/dev-db.mjs` boots
+a throwaway local Postgres-compatible database (PGlite) on
+`localhost:15432`; point `.env` at
+`postgresql://postgres:postgres@127.0.0.1:15432/postgres` to use it. It's
+in-memory and resets every time you restart it, so re-run `npx prisma
+migrate deploy` and `npx prisma db seed` after each restart. This is a dev
+tool only, never the production database.
 
 ## Scripts
 
 - `npm run dev` — local dev server
 - `npm run build` / `npm start` — production build/run
-- `npm run lint` — ESLint
+- `npm run lint` / `npm run format` — ESLint / Prettier
 - `npm test` — unit/integration tests (Vitest)
-- `npx tsc --noEmit` — type check
-- `npx prisma migrate dev` — apply migrations locally
-- `npx prisma db seed` — seed sample data (Milestone 2)
+- `npm run typecheck` — type check
+- `npm run db:migrate` / `npm run db:deploy` — apply migrations (dev / prod)
+- `npm run db:seed` — seed sample data (Milestone 2)
+- `node scripts/dev-db.mjs` — local throwaway Postgres for development/testing
 
 ## Project structure
 

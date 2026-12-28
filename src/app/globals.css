@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@plugin "@tailwindcss/typography";
 
 /*
  * Brand design tokens (Build Spec Section 3.2). Edit these to re-skin the
