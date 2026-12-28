@@ -77,3 +77,60 @@ export async function releaseExpiredReservations(): Promise<number> {
 
   return releasedCount;
 }
+
+/**
+ * Immediate release for a single order (Section 8.3: "If gateway creation
+ * fails, release the reservation immediately" — not waiting for the
+ * 15-minute window). Safe to call even if the order was already released
+ * or confirmed: it's a no-op in that case.
+ */
+export async function releaseOrderImmediately(
+  orderId: string,
+  note: string,
+): Promise<void> {
+  await db.$transaction(async (tx) => {
+    const order = await tx.order.findUnique({
+      where: { id: orderId },
+      include: { items: true },
+    });
+    if (!order || order.orderStatus !== "PENDING_PAYMENT") return;
+
+    for (const item of order.items) {
+      await tx.productVariant.update({
+        where: { id: item.variantId },
+        data: { stockQuantity: { increment: item.quantity } },
+      });
+      await tx.inventoryMovement.upsert({
+        where: {
+          orderId_variantId_reason: {
+            orderId,
+            variantId: item.variantId,
+            reason: "ORDER_RELEASED",
+          },
+        },
+        update: {},
+        create: {
+          variantId: item.variantId,
+          delta: item.quantity,
+          reason: "ORDER_RELEASED",
+          orderId,
+          note,
+        },
+      });
+    }
+
+    await tx.pickupSlot.update({
+      where: { id: order.pickupSlotId },
+      data: { bookedCount: { decrement: 1 } },
+    });
+
+    await tx.order.update({
+      where: { id: orderId },
+      data: { orderStatus: "EXPIRED", paymentStatus: "EXPIRED" },
+    });
+
+    await tx.orderStatusHistory.create({
+      data: { orderId, fromStatus: "PENDING_PAYMENT", toStatus: "EXPIRED", note },
+    });
+  });
+}

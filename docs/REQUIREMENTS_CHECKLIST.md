@@ -55,13 +55,14 @@ docs/ADDENDA.md for the reasoning).
 
 ## M6 — Payments
 
-- [ ] `PaymentProvider` interface + `RazorpayProvider` (createOrder/verifyPayment/verifyWebhook/refund)
-- [ ] `/api/checkout` → Razorpay order creation → Checkout → `/api/payments/verify` (HMAC, timing-safe)
-- [ ] Webhook: raw body, HMAC verify, idempotent by `x-razorpay-event-id`, handles payment.authorized/captured/failed, order.paid, refund.created/processed/failed
-- [ ] Single `confirmPayment()` used by both verify and webhook, row-locked, idempotent
-- [ ] Late-payment re-reserve-or-refund logic (8.5)
-- [ ] Receipts: email + printable `/orders/[token]/receipt`
-- Done when: test transactions create/confirm orders; all Section 14.4 scenarios pass
+- [x] `PaymentProvider` interface + `RazorpayProvider` (createOrder/verifyPayment/verifyWebhook/refund)
+- [x] `/api/checkout` → Razorpay order creation → Checkout → `/api/payments/verify` (HMAC, timing-safe, delegates to Razorpay's own SDK helpers)
+- [x] Webhook: raw body read before parsing, HMAC verify, idempotent by `x-razorpay-event-id`, handles payment.authorized/captured/failed, order.paid, refund.processed/failed (payload shapes confirmed against Razorpay's own docs, not guessed)
+- [x] Single `confirmPayment()` used by both verify and webhook, row-locked (`SELECT ... FOR UPDATE`), idempotent
+- [x] Late-payment re-reserve-or-refund logic (8.5): re-reserve attempted first, automatic refund via the Refund API if that fails
+- [x] Receipts: printable `/orders/[token]/receipt` (tax-invoice formatting when GST is enabled); email receipt is Milestone 7 (Resend isn't wired up yet)
+- [x] Retry endpoint (`/api/payments/retry`) for a new payment attempt on a still-unexpired order; checkout wizard and the order tracking page both open real Razorpay Checkout and call `/api/payments/verify` on success
+- Done when: test transactions create/confirm orders; all Section 14.4 scenarios pass — **this build environment has no real Razorpay account, so full test-mode transactions aren't runnable here** (same limitation as Cloudinary uploads in Milestone 5); every test case is documented in `docs/TESTING.md` for the owner/developer to run once real test keys exist. What _is_ verified without real keys: all 7 signature-verification unit tests pass against Razorpay's actual SDK code (not reimplemented), and — using fake credentials against Razorpay's real test API, which correctly rejects them — the "gateway unavailable" failure path was proven for real: checkout creates the order, Razorpay's API genuinely refuses the bad auth, and `releaseOrderImmediately()` correctly restores stock and slot capacity, confirmed by direct re-query. See `docs/ADDENDA.md` for the full account of what was and wasn't reachable.
 
 ## M7 — Orders, pickup, QR, email
 

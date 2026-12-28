@@ -40,6 +40,7 @@ export interface CheckoutSettings {
 }
 
 export interface CheckoutResult {
+  orderId: string;
   orderNumber: string;
   accessToken: string;
   totalPaise: number;
@@ -286,6 +287,7 @@ export async function createOrder(
   });
 
   return {
+    orderId: result.id,
     orderNumber: result.orderNumber,
     accessToken,
     totalPaise: result.totalPaise,

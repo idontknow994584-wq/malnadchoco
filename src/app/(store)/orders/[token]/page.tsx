@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import Script from "next/script";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { ReservationCountdown } from "@/components/checkout/reservation-countdown";
+import { PaymentStatusPoller } from "@/components/checkout/payment-status-poller";
+import { RetryPaymentButton } from "@/components/checkout/retry-payment-button";
 import { formatPaise } from "@/lib/money";
 import { getOrderByAccessToken } from "@/services/order.service";
+import { getPublicSettings } from "@/services/content.service";
 
 export const metadata: Metadata = { title: "Order status" };
 
@@ -23,11 +28,25 @@ export default async function OrderTrackingPage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const order = await getOrderByAccessToken(token);
+  const [order, settings] = await Promise.all([
+    getOrderByAccessToken(token),
+    getPublicSettings(),
+  ]);
   if (!order) notFound();
+
+  const isPending = order.orderStatus === "PENDING_PAYMENT";
+  const reservationLive =
+    isPending && order.reservationExpiresAt && order.reservationExpiresAt > new Date();
+  const isPaid = order.paymentStatus === "SUCCESS";
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
+      <Script
+        src="https://checkout.razorpay.com/v1/checkout.js"
+        strategy="afterInteractive"
+      />
+      <PaymentStatusPoller token={token} orderStatus={order.orderStatus} />
+
       <h1 className="font-[family-name:var(--font-heading)] text-3xl font-semibold text-[var(--color-ink-text)]">
         Order {order.orderNumber}
       </h1>
@@ -44,15 +63,38 @@ export default async function OrderTrackingPage({
         </Badge>
       </div>
 
-      {order.orderStatus === "PENDING_PAYMENT" && order.reservationExpiresAt && (
-        <div className="mt-4">
+      {isPending && reservationLive && order.reservationExpiresAt && (
+        <div className="mt-4 flex flex-col gap-3">
           <ReservationCountdown expiresAt={order.reservationExpiresAt.toISOString()} />
-          <p className="mt-2 text-sm text-[var(--color-ink-text)]/70">
-            Online payment isn&apos;t wired up yet — the Razorpay integration arrives in
-            Milestone 6. Your stock and pickup slot are genuinely reserved for the window
-            above.
+          <p className="text-sm text-[var(--color-ink-text)]/70">
+            We&apos;re confirming your payment — if it doesn&apos;t update in a few
+            seconds, use the button below to pay.
           </p>
+          <RetryPaymentButton
+            accessToken={token}
+            brandName={settings.brandName}
+            customerName={order.customerName}
+            customerEmail={order.customerEmail}
+            customerPhone={order.customerPhone}
+          />
         </div>
+      )}
+
+      {isPending && !reservationLive && (
+        <p className="mt-4 text-sm text-[var(--color-error)]">
+          This order&apos;s reservation has expired and it can no longer be paid for.
+        </p>
+      )}
+
+      {isPaid && (
+        <p className="mt-4">
+          <Link
+            href={`/orders/${token}/receipt`}
+            className="text-sm text-[var(--color-cocoa-dark)] underline underline-offset-4"
+          >
+            View printable receipt
+          </Link>
+        </p>
       )}
 
       <div className="mt-6 rounded-[var(--radius-brand)] bg-white p-4 shadow-[var(--shadow-brand)]">

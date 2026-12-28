@@ -208,6 +208,39 @@ the throwaway dev/test tool compounding over a long verification session,
 not a defect in the application: Supabase's pooled Postgres connection has
 no such ceiling.
 
+## Milestone 6: no real Razorpay account exists yet
+
+Every field in `.env` for Razorpay (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`,
+`RAZORPAY_WEBHOOK_SECRET`, `NEXT_PUBLIC_RAZORPAY_KEY_ID`) is still the
+placeholder from `.env.example` — same situation as Cloudinary in
+Milestone 5. This means the actual "create a test-mode order and pay for
+it" scenario (Section 14's core acceptance test) cannot be run end to end
+in this build environment. What was done instead, to get real evidence
+rather than just type-checked code:
+
+- Confirmed the exact Razorpay webhook payload shapes (which field holds
+  the order id for `payment.captured` vs `order.paid`, where the refund id
+  lives, etc.) against Razorpay's own documentation rather than guessing —
+  `src/app/api/webhooks/razorpay/route.ts` matches that confirmed shape.
+- Wrote unit tests (`tests/unit/razorpay-signature.test.ts`) that call the
+  Razorpay SDK's actual `validatePaymentVerification` and
+  `validateWebhookSignature` functions — not a reimplementation — against
+  known-good and deliberately-tampered inputs. All 7 pass.
+- Ran `/api/checkout` against Razorpay's real test API with the
+  placeholder (invalid) credentials still in `.env.example`. Razorpay
+  genuinely rejects them (confirmed via a plain `curl` to
+  `api.razorpay.com` first, independent of this app, returning `401`),
+  which let the "gateway unavailable" failure path in Section 14.4 be
+  tested for real: the order is created, the gateway call fails, and
+  `releaseOrderImmediately()` restores stock and slot capacity — verified
+  by re-querying both afterward, not just by trusting the HTTP response.
+
+Every test case that genuinely needs a real test-mode payment to succeed
+(success, failure-card, duplicate webhook, delayed webhook, late-payment
+refund) is written up step by step in `docs/TESTING.md` for the owner or
+developer to run once a real Razorpay test account exists. This is
+explicitly flagged rather than silently marked "done."
+
 ## Paid services requiring owner approval before activation
 
 Listed in full in docs/OPEN_INPUTS.md. Summary: Vercel, Supabase, Cloudinary,

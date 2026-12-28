@@ -28,6 +28,7 @@ export default async function CheckoutPage() {
     <CheckoutWizard
       totalPaise={totals.totalPaise}
       locations={locations.map((l) => ({ id: l.id, name: l.name, address: l.address }))}
+      brandName={settings.brandName}
     />
   );
 }

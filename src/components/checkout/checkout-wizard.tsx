@@ -1,5 +1,6 @@
 "use client";
 
+import Script from "next/script";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -23,9 +24,11 @@ type Step = "contact" | "pickup" | "review";
 export function CheckoutWizard({
   totalPaise,
   locations,
+  brandName,
 }: {
   totalPaise: number;
   locations: PickupLocation[];
+  brandName: string;
 }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>("contact");
@@ -102,6 +105,67 @@ export function CheckoutWizard({
   const contactValid = name.trim().length > 0 && /\S+@\S+\.\S+/.test(email) && phoneValid;
   const pickupValid = Boolean(locationId && date && startTime);
 
+  function openRazorpayCheckout(params: {
+    razorpayOrderId: string;
+    keyId: string;
+    amountPaise: number;
+    accessToken: string;
+    prefillName?: string;
+    prefillEmail?: string;
+    prefillContact?: string;
+  }) {
+    if (!window.Razorpay) {
+      setError("Payment couldn't load. Please refresh and try again.");
+      setSubmitting(false);
+      return;
+    }
+
+    const razorpay = new window.Razorpay({
+      key: params.keyId,
+      order_id: params.razorpayOrderId,
+      amount: params.amountPaise,
+      currency: "INR",
+      name: brandName,
+      description: "Chocolate order",
+      prefill: {
+        name: params.prefillName,
+        email: params.prefillEmail,
+        contact: params.prefillContact,
+      },
+      theme: { color: "#3B2314" },
+      handler: async (response) => {
+        try {
+          const verifyResponse = await fetch("/api/payments/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(response),
+          });
+          if (!verifyResponse.ok) {
+            const body = await verifyResponse.json().catch(() => null);
+            throw new Error(body?.error?.message ?? "Payment verification failed.");
+          }
+          router.push(`/orders/${params.accessToken}`);
+        } catch (err) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Payment succeeded but couldn't be confirmed — check your order status page.",
+          );
+          setSubmitting(false);
+        }
+      },
+      modal: {
+        ondismiss: () => {
+          setError(
+            "Payment window closed. You can try again while your reservation holds.",
+          );
+          setSubmitting(false);
+        },
+      },
+    });
+    razorpay.open();
+  }
+
   async function submitOrder() {
     setSubmitting(true);
     setError(null);
@@ -120,7 +184,15 @@ export function CheckoutWizard({
           body?.error?.message ?? "Couldn't create your order. Please try again.",
         );
       }
-      router.push(`/orders/${body.accessToken}`);
+      openRazorpayCheckout({
+        razorpayOrderId: body.razorpayOrderId,
+        keyId: body.keyId,
+        amountPaise: body.totalPaise,
+        accessToken: body.accessToken,
+        prefillName: name,
+        prefillEmail: email,
+        prefillContact: phone,
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
       setSubmitting(false);
@@ -129,6 +201,10 @@ export function CheckoutWizard({
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
+      <Script
+        src="https://checkout.razorpay.com/v1/checkout.js"
+        strategy="afterInteractive"
+      />
       <ol className="mb-8 flex items-center gap-4 text-sm">
         {(["contact", "pickup", "review"] as Step[]).map((s, i) => (
           <li
