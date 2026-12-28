@@ -95,6 +95,18 @@ docs/ADDENDA.md for the reasoning).
 
 ## M10 — Deployment
 
+Prep work completable without owner accounts is done — see
+`docs/DEPLOYMENT.md` for the full step-by-step runbook. Verified the
+codebase has no hardcoded domain anywhere (everything reads
+`NEXT_PUBLIC_APP_URL`/env), added a `postinstall: prisma generate`
+script (needed for Vercel's build to generate the Prisma client after
+`npm install`), and added a `SEED_DEMO_PRODUCTS=false` flag to
+`prisma/seed.ts` so a real launch seeds only the OWNER account plus
+operational scaffolding (pickup location/schedule, settings,
+legal-page stubs), not the sample chocolate catalogue. Everything
+below this line needs the owner's real accounts/approval and hasn't
+been done yet.
+
 - [ ] Owner-owned accounts created (GitHub/Vercel/Supabase/Cloudinary/Razorpay/Resend/Upstash/registrar for liken.store)
 - [ ] Production DB (Mumbai region), migrations deployed, one-time OWNER account script
 - [ ] Vercel project (Mumbai function region if available), env vars in dashboard only, domain attached + HTTPS

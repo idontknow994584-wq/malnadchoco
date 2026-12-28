@@ -6,6 +6,16 @@
  * duplicate rows.
  *
  * Usage: `npx prisma db seed` (wired via prisma.config.ts migrations.seed).
+ *
+ * Env vars:
+ * - SEED_OWNER_EMAIL / SEED_OWNER_PASSWORD — the real OWNER login for
+ *   production. Omit SEED_OWNER_PASSWORD to get a generated one-time
+ *   password printed to the console instead.
+ * - SEED_DEMO_PRODUCTS=false — skip the sample categories/products/hero
+ *   banner for a real launch. The owner's real catalogue belongs in
+ *   admin, not in this script. Operational scaffolding checkout needs to
+ *   function (pickup location/schedule, settings, legal-page stubs)
+ *   always seeds regardless of this flag.
  */
 import "dotenv/config";
 import { hash } from "@node-rs/argon2";
@@ -48,293 +58,303 @@ async function main() {
     console.log("—".repeat(60));
   }
 
-  // --- Categories ------------------------------------------------------
-  const categoryDefs = [
-    { name: "Dark Chocolate", slug: "dark-chocolate", sortOrder: 1 },
-    { name: "Milk Chocolate", slug: "milk-chocolate", sortOrder: 2 },
-    { name: "White Chocolate", slug: "white-chocolate", sortOrder: 3 },
-    { name: "Gift Boxes", slug: "gift-boxes", sortOrder: 4 },
-    { name: "Festival Collections", slug: "festival-collections", sortOrder: 5 },
-  ];
-  const categories = new Map<string, string>();
-  for (const def of categoryDefs) {
-    const category = await db.category.upsert({
-      where: { slug: def.slug },
-      update: {},
-      create: { ...def, isActive: true },
-    });
-    categories.set(def.slug, category.id);
-  }
+  // --- Demo catalogue (categories, sample products, hero banner) -------
+  // Skippable for a real launch via SEED_DEMO_PRODUCTS=false: the owner's
+  // real catalogue belongs in admin, not in this script. Everything below
+  // this flag (pickup location/schedule, settings, legal-page stubs) is
+  // operational scaffolding checkout needs to function at all, so it
+  // always seeds regardless of this flag.
+  const seedDemoProducts = process.env.SEED_DEMO_PRODUCTS !== "false";
 
-  // --- Products (12 realistic sample chocolates) ----------------------
-  const productDefs = [
-    {
-      slug: "70-percent-dark-origin-bar",
-      name: "70% Dark Origin Bar",
-      category: "dark-chocolate",
-      short: "Single-origin 70% dark chocolate bar with a clean, fruity finish.",
-      isBestSeller: true,
-      variants: [
-        {
-          name: "80 g bar",
-          sku: "DRK-70-080",
-          weightGrams: 80,
-          pricePaise: 25000,
-          stock: 40,
-        },
-      ],
-    },
-    {
-      slug: "85-percent-extra-dark-bar",
-      name: "85% Extra Dark Bar",
-      category: "dark-chocolate",
-      short: "Intense, low-sugar extra dark chocolate for serious cocoa lovers.",
-      variants: [
-        {
-          name: "80 g bar",
-          sku: "DRK-85-080",
-          weightGrams: 80,
-          pricePaise: 27000,
-          stock: 35,
-        },
-      ],
-    },
-    {
-      slug: "dark-chocolate-sea-salt-bites",
-      name: "Dark Chocolate Sea Salt Bites",
-      category: "dark-chocolate",
-      short: "Bite-sized 60% dark chocolate pieces finished with flaked sea salt.",
-      isFeatured: true,
-      variants: [
-        {
-          name: "150 g box",
-          sku: "DRK-SALT-150",
-          weightGrams: 150,
-          pricePaise: 32000,
-          stock: 25,
-        },
-        {
-          name: "300 g box",
-          sku: "DRK-SALT-300",
-          weightGrams: 300,
-          pricePaise: 58000,
-          stock: 15,
-        },
-      ],
-    },
-    {
-      slug: "classic-milk-chocolate-bar",
-      name: "Classic Milk Chocolate Bar",
-      category: "milk-chocolate",
-      short: "Smooth, creamy milk chocolate — an everyday favourite.",
-      isBestSeller: true,
-      variants: [
-        {
-          name: "80 g bar",
-          sku: "MLK-CLS-080",
-          weightGrams: 80,
-          pricePaise: 20000,
-          stock: 50,
-        },
-      ],
-    },
-    {
-      slug: "milk-chocolate-hazelnut-bar",
-      name: "Milk Chocolate Hazelnut Bar",
-      category: "milk-chocolate",
-      short: "Milk chocolate studded with roasted hazelnut pieces.",
-      variants: [
-        {
-          name: "80 g bar",
-          sku: "MLK-HZL-080",
-          weightGrams: 80,
-          pricePaise: 23000,
-          stock: 30,
-        },
-      ],
-    },
-    {
-      slug: "milk-chocolate-almond-pralines",
-      name: "Milk Chocolate Almond Pralines",
-      category: "milk-chocolate",
-      short: "Handmade pralines with a crunchy almond praline centre.",
-      isFeatured: true,
-      variants: [
-        {
-          name: "Box of 12",
-          sku: "MLK-PRL-012",
-          weightGrams: 180,
-          pricePaise: 45000,
-          stock: 20,
-        },
-      ],
-    },
-    {
-      slug: "white-chocolate-pistachio-bar",
-      name: "White Chocolate Pistachio Bar",
-      category: "white-chocolate",
-      short: "White chocolate bar with slivers of roasted pistachio.",
-      variants: [
-        {
-          name: "80 g bar",
-          sku: "WHT-PIS-080",
-          weightGrams: 80,
-          pricePaise: 26000,
-          stock: 20,
-        },
-      ],
-    },
-    {
-      slug: "white-chocolate-rose-truffles",
-      name: "White Chocolate Rose Truffles",
-      category: "white-chocolate",
-      short: "Delicate white chocolate truffles with a hint of rose.",
-      variants: [
-        {
-          name: "Box of 9",
-          sku: "WHT-RSE-009",
-          weightGrams: 135,
-          pricePaise: 42000,
-          stock: 18,
-        },
-      ],
-    },
-    {
-      slug: "assorted-pralines-gift-box",
-      name: "Assorted Pralines Gift Box",
-      category: "gift-boxes",
-      short: "A curated assortment of our best pralines, gift-ready.",
-      isBestSeller: true,
-      isFeatured: true,
-      variants: [
-        {
-          name: "Box of 16",
-          sku: "GFT-AST-016",
-          weightGrams: 240,
-          pricePaise: 75000,
-          stock: 25,
-        },
-        {
-          name: "Box of 24",
-          sku: "GFT-AST-024",
-          weightGrams: 360,
-          pricePaise: 105000,
-          stock: 15,
-        },
-      ],
-    },
-    {
-      slug: "premium-truffle-collection",
-      name: "Premium Truffle Collection",
-      category: "gift-boxes",
-      short: "Our signature truffle collection in a keepsake gift box.",
-      variants: [
-        {
-          name: "Box of 12",
-          sku: "GFT-TRF-012",
-          weightGrams: 200,
-          pricePaise: 95000,
-          stock: 12,
-        },
-      ],
-    },
-    {
-      slug: "diwali-chocolate-hamper",
-      name: "Diwali Chocolate Hamper",
-      category: "festival-collections",
-      short: "A festive hamper of assorted chocolates for Diwali gifting.",
-      isFeatured: true,
-      variants: [
-        {
-          name: "Large hamper",
-          sku: "FST-DIW-001",
-          weightGrams: 500,
-          pricePaise: 150000,
-          stock: 10,
-        },
-      ],
-    },
-    {
-      slug: "rakhi-special-chocolate-box",
-      name: "Rakhi Special Chocolate Box",
-      category: "festival-collections",
-      short: "A thoughtfully packed chocolate box for Raksha Bandhan.",
-      variants: [
-        {
-          name: "Box of 10",
-          sku: "FST-RKH-010",
-          weightGrams: 160,
-          pricePaise: 55000,
-          stock: 16,
-        },
-      ],
-    },
-  ];
-
-  for (const def of productDefs) {
-    const product = await db.product.upsert({
-      where: { slug: def.slug },
-      update: {},
-      create: {
-        categoryId: categories.get(def.category)!,
-        name: def.name,
-        slug: def.slug,
-        shortDescription: def.short,
-        description: def.short,
-        ingredients:
-          "Cocoa mass, cocoa butter, sugar, milk solids (where applicable). Full ingredient list to be supplied by the owner.",
-        allergens:
-          "Contains milk. May contain traces of nuts. Full allergen declaration to be supplied by the owner.",
-        storageInstructions:
-          "Store in a cool, dry place away from direct sunlight, below 20°C where possible.",
-        shelfLifeDays: 180,
-        dietaryMark: "VEG",
-        gstRateBps: 0,
-        isFeatured: def.isFeatured ?? false,
-        isBestSeller: def.isBestSeller ?? false,
-        isActive: true,
-        seoTitle: def.name,
-        seoDescription: def.short,
-      },
-    });
-
-    for (const [variantIndex, variant] of def.variants.entries()) {
-      await db.productVariant.upsert({
-        where: { sku: variant.sku },
+  if (seedDemoProducts) {
+    // --- Categories ------------------------------------------------------
+    const categoryDefs = [
+      { name: "Dark Chocolate", slug: "dark-chocolate", sortOrder: 1 },
+      { name: "Milk Chocolate", slug: "milk-chocolate", sortOrder: 2 },
+      { name: "White Chocolate", slug: "white-chocolate", sortOrder: 3 },
+      { name: "Gift Boxes", slug: "gift-boxes", sortOrder: 4 },
+      { name: "Festival Collections", slug: "festival-collections", sortOrder: 5 },
+    ];
+    const categories = new Map<string, string>();
+    for (const def of categoryDefs) {
+      const category = await db.category.upsert({
+        where: { slug: def.slug },
         update: {},
-        create: {
-          productId: product.id,
-          name: variant.name,
-          sku: variant.sku,
-          weightGrams: variant.weightGrams,
-          pricePaise: variant.pricePaise,
-          stockQuantity: variant.stock,
-          trackInventory: true,
-          lowStockThreshold: 5,
-          isActive: true,
-          sortOrder: variantIndex,
-        },
+        create: { ...def, isActive: true },
       });
+      categories.set(def.slug, category.id);
     }
 
-    const existingImage = await db.productImage.findFirst({
-      where: { productId: product.id },
-    });
-    if (!existingImage) {
-      await db.productImage.create({
-        data: {
-          productId: product.id,
-          // .png forces a raster response — placehold.co defaults to SVG,
-          // which next/image's optimizer refuses by default (a real 400
-          // caught by this milestone's Lighthouse pass, not a config choice
-          // to work around: SVGs need an explicit, deliberate opt-in since
-          // they can carry embedded scripts).
-          url: `https://placehold.co/800x800/3B2314/FAF3E8.png?text=${encodeURIComponent(def.name)}`,
-          publicId: `seed/${def.slug}`,
-          altText: def.name,
-          sortOrder: 0,
+    // --- Products (12 realistic sample chocolates) ----------------------
+    const productDefs = [
+      {
+        slug: "70-percent-dark-origin-bar",
+        name: "70% Dark Origin Bar",
+        category: "dark-chocolate",
+        short: "Single-origin 70% dark chocolate bar with a clean, fruity finish.",
+        isBestSeller: true,
+        variants: [
+          {
+            name: "80 g bar",
+            sku: "DRK-70-080",
+            weightGrams: 80,
+            pricePaise: 25000,
+            stock: 40,
+          },
+        ],
+      },
+      {
+        slug: "85-percent-extra-dark-bar",
+        name: "85% Extra Dark Bar",
+        category: "dark-chocolate",
+        short: "Intense, low-sugar extra dark chocolate for serious cocoa lovers.",
+        variants: [
+          {
+            name: "80 g bar",
+            sku: "DRK-85-080",
+            weightGrams: 80,
+            pricePaise: 27000,
+            stock: 35,
+          },
+        ],
+      },
+      {
+        slug: "dark-chocolate-sea-salt-bites",
+        name: "Dark Chocolate Sea Salt Bites",
+        category: "dark-chocolate",
+        short: "Bite-sized 60% dark chocolate pieces finished with flaked sea salt.",
+        isFeatured: true,
+        variants: [
+          {
+            name: "150 g box",
+            sku: "DRK-SALT-150",
+            weightGrams: 150,
+            pricePaise: 32000,
+            stock: 25,
+          },
+          {
+            name: "300 g box",
+            sku: "DRK-SALT-300",
+            weightGrams: 300,
+            pricePaise: 58000,
+            stock: 15,
+          },
+        ],
+      },
+      {
+        slug: "classic-milk-chocolate-bar",
+        name: "Classic Milk Chocolate Bar",
+        category: "milk-chocolate",
+        short: "Smooth, creamy milk chocolate — an everyday favourite.",
+        isBestSeller: true,
+        variants: [
+          {
+            name: "80 g bar",
+            sku: "MLK-CLS-080",
+            weightGrams: 80,
+            pricePaise: 20000,
+            stock: 50,
+          },
+        ],
+      },
+      {
+        slug: "milk-chocolate-hazelnut-bar",
+        name: "Milk Chocolate Hazelnut Bar",
+        category: "milk-chocolate",
+        short: "Milk chocolate studded with roasted hazelnut pieces.",
+        variants: [
+          {
+            name: "80 g bar",
+            sku: "MLK-HZL-080",
+            weightGrams: 80,
+            pricePaise: 23000,
+            stock: 30,
+          },
+        ],
+      },
+      {
+        slug: "milk-chocolate-almond-pralines",
+        name: "Milk Chocolate Almond Pralines",
+        category: "milk-chocolate",
+        short: "Handmade pralines with a crunchy almond praline centre.",
+        isFeatured: true,
+        variants: [
+          {
+            name: "Box of 12",
+            sku: "MLK-PRL-012",
+            weightGrams: 180,
+            pricePaise: 45000,
+            stock: 20,
+          },
+        ],
+      },
+      {
+        slug: "white-chocolate-pistachio-bar",
+        name: "White Chocolate Pistachio Bar",
+        category: "white-chocolate",
+        short: "White chocolate bar with slivers of roasted pistachio.",
+        variants: [
+          {
+            name: "80 g bar",
+            sku: "WHT-PIS-080",
+            weightGrams: 80,
+            pricePaise: 26000,
+            stock: 20,
+          },
+        ],
+      },
+      {
+        slug: "white-chocolate-rose-truffles",
+        name: "White Chocolate Rose Truffles",
+        category: "white-chocolate",
+        short: "Delicate white chocolate truffles with a hint of rose.",
+        variants: [
+          {
+            name: "Box of 9",
+            sku: "WHT-RSE-009",
+            weightGrams: 135,
+            pricePaise: 42000,
+            stock: 18,
+          },
+        ],
+      },
+      {
+        slug: "assorted-pralines-gift-box",
+        name: "Assorted Pralines Gift Box",
+        category: "gift-boxes",
+        short: "A curated assortment of our best pralines, gift-ready.",
+        isBestSeller: true,
+        isFeatured: true,
+        variants: [
+          {
+            name: "Box of 16",
+            sku: "GFT-AST-016",
+            weightGrams: 240,
+            pricePaise: 75000,
+            stock: 25,
+          },
+          {
+            name: "Box of 24",
+            sku: "GFT-AST-024",
+            weightGrams: 360,
+            pricePaise: 105000,
+            stock: 15,
+          },
+        ],
+      },
+      {
+        slug: "premium-truffle-collection",
+        name: "Premium Truffle Collection",
+        category: "gift-boxes",
+        short: "Our signature truffle collection in a keepsake gift box.",
+        variants: [
+          {
+            name: "Box of 12",
+            sku: "GFT-TRF-012",
+            weightGrams: 200,
+            pricePaise: 95000,
+            stock: 12,
+          },
+        ],
+      },
+      {
+        slug: "diwali-chocolate-hamper",
+        name: "Diwali Chocolate Hamper",
+        category: "festival-collections",
+        short: "A festive hamper of assorted chocolates for Diwali gifting.",
+        isFeatured: true,
+        variants: [
+          {
+            name: "Large hamper",
+            sku: "FST-DIW-001",
+            weightGrams: 500,
+            pricePaise: 150000,
+            stock: 10,
+          },
+        ],
+      },
+      {
+        slug: "rakhi-special-chocolate-box",
+        name: "Rakhi Special Chocolate Box",
+        category: "festival-collections",
+        short: "A thoughtfully packed chocolate box for Raksha Bandhan.",
+        variants: [
+          {
+            name: "Box of 10",
+            sku: "FST-RKH-010",
+            weightGrams: 160,
+            pricePaise: 55000,
+            stock: 16,
+          },
+        ],
+      },
+    ];
+
+    for (const def of productDefs) {
+      const product = await db.product.upsert({
+        where: { slug: def.slug },
+        update: {},
+        create: {
+          categoryId: categories.get(def.category)!,
+          name: def.name,
+          slug: def.slug,
+          shortDescription: def.short,
+          description: def.short,
+          ingredients:
+            "Cocoa mass, cocoa butter, sugar, milk solids (where applicable). Full ingredient list to be supplied by the owner.",
+          allergens:
+            "Contains milk. May contain traces of nuts. Full allergen declaration to be supplied by the owner.",
+          storageInstructions:
+            "Store in a cool, dry place away from direct sunlight, below 20°C where possible.",
+          shelfLifeDays: 180,
+          dietaryMark: "VEG",
+          gstRateBps: 0,
+          isFeatured: def.isFeatured ?? false,
+          isBestSeller: def.isBestSeller ?? false,
+          isActive: true,
+          seoTitle: def.name,
+          seoDescription: def.short,
         },
       });
+
+      for (const [variantIndex, variant] of def.variants.entries()) {
+        await db.productVariant.upsert({
+          where: { sku: variant.sku },
+          update: {},
+          create: {
+            productId: product.id,
+            name: variant.name,
+            sku: variant.sku,
+            weightGrams: variant.weightGrams,
+            pricePaise: variant.pricePaise,
+            stockQuantity: variant.stock,
+            trackInventory: true,
+            lowStockThreshold: 5,
+            isActive: true,
+            sortOrder: variantIndex,
+          },
+        });
+      }
+
+      const existingImage = await db.productImage.findFirst({
+        where: { productId: product.id },
+      });
+      if (!existingImage) {
+        await db.productImage.create({
+          data: {
+            productId: product.id,
+            // .png forces a raster response — placehold.co defaults to SVG,
+            // which next/image's optimizer refuses by default (a real 400
+            // caught by this milestone's Lighthouse pass, not a config choice
+            // to work around: SVGs need an explicit, deliberate opt-in since
+            // they can carry embedded scripts).
+            url: `https://placehold.co/800x800/3B2314/FAF3E8.png?text=${encodeURIComponent(def.name)}`,
+            publicId: `seed/${def.slug}`,
+            altText: def.name,
+            sortOrder: 0,
+          },
+        });
+      }
     }
   }
 
@@ -426,17 +446,19 @@ async function main() {
   }
 
   // --- One banner --------------------------------------------------------
-  const existingBanner = await db.banner.findFirst({ where: { placement: "HERO" } });
-  if (!existingBanner) {
-    await db.banner.create({
-      data: {
-        title: "Handmade chocolates, made fresh for pickup",
-        subtitle: "Order online, collect at the shop.",
-        placement: "HERO",
-        isActive: true,
-        sortOrder: 0,
-      },
-    });
+  if (seedDemoProducts) {
+    const existingBanner = await db.banner.findFirst({ where: { placement: "HERO" } });
+    if (!existingBanner) {
+      await db.banner.create({
+        data: {
+          title: "Handmade chocolates, made fresh for pickup",
+          subtitle: "Order online, collect at the shop.",
+          placement: "HERO",
+          isActive: true,
+          sortOrder: 0,
+        },
+      });
+    }
   }
 
   console.log("Seed complete.");
