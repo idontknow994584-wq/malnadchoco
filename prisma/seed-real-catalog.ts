@@ -26,10 +26,6 @@ function slugify(name: string): string {
     .replace(/(^-|-$)/g, "");
 }
 
-// ₹1 — deliberately obvious: the owner hasn't confirmed a real price for
-// this product yet, must be set before launch.
-const PRICE_NOT_YET_CONFIRMED_PAISE = 100;
-
 async function main() {
   console.log("Loading Malnad Choco's real catalogue + About page...");
 
@@ -72,12 +68,13 @@ We believe a small, determined team can build something that stands on quality r
   }
   const milkCat = await db.category.upsert({
     where: { slug: "milk-chocolate" },
-    update: { isActive: true },
+    update: { isActive: true, imageUrl: "/products/milk-chocolate-bar.jpg" },
     create: {
       name: "Milk Chocolate",
       slug: "milk-chocolate",
       isActive: true,
       sortOrder: 0,
+      imageUrl: "/products/milk-chocolate-bar.jpg",
     },
   });
   // Archive any OTHER product in Milk Chocolate that isn't our real bar
@@ -94,8 +91,14 @@ We believe a small, determined team can build something that stands on quality r
 
   const nutsCat = await db.category.upsert({
     where: { slug: "nuts" },
-    update: { isActive: true },
-    create: { name: "Nuts", slug: "nuts", isActive: true, sortOrder: 1 },
+    update: { isActive: true, imageUrl: "/products/chocolate-coated-peanuts.jpg" },
+    create: {
+      name: "Nuts",
+      slug: "nuts",
+      isActive: true,
+      sortOrder: 1,
+      imageUrl: "/products/chocolate-coated-peanuts.jpg",
+    },
   });
 
   // --- The 4 real products -----------------------------------------------
@@ -144,7 +147,7 @@ We believe a small, determined team can build something that stands on quality r
       weightGrams: 150,
       sku: "NUT-ALM-150",
       image: "chocolate-coated-almonds.jpg",
-      pricePaise: PRICE_NOT_YET_CONFIRMED_PAISE,
+      pricePaise: 20000, // ₹200, confirmed by the owner
     },
     {
       categoryId: nutsCat.id,
@@ -156,7 +159,7 @@ We believe a small, determined team can build something that stands on quality r
       weightGrams: 150,
       sku: "NUT-CSH-150",
       image: "chocolate-coated-cashews.jpg",
-      pricePaise: PRICE_NOT_YET_CONFIRMED_PAISE,
+      pricePaise: 20000, // ₹200, confirmed by the owner
     },
   ];
 
@@ -224,8 +227,8 @@ We believe a small, determined team can build something that stands on quality r
     console.log(`- ${p.name} -> ${slug}`);
   }
 
-  console.log("Done. Remember: stock quantities are 0 and Almonds/Cashews prices are");
-  console.log("placeholders (Rs 1) until the owner confirms them — set both in admin.");
+  console.log("Done. Remember: stock quantities are all 0 — set real starting stock in");
+  console.log("admin > Inventory before launch.");
 }
 
 main()

@@ -56,7 +56,12 @@ export function proxy(request: NextRequest) {
   // so no Google Analytics origins are allowed yet.
   const cspDirectives = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://*.razorpay.com",
+    // 'unsafe-eval' only outside production: React dev mode uses eval() for
+    // debugging (stack reconstruction), and never in production builds —
+    // adding it unconditionally would needlessly weaken the real CSP.
+    process.env.NODE_ENV === "production"
+      ? "script-src 'self' 'unsafe-inline' https://*.razorpay.com"
+      : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.razorpay.com",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://res.cloudinary.com https://placehold.co https://*.razorpay.com",
     "font-src 'self' data:",
