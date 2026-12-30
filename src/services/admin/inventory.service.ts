@@ -7,9 +7,21 @@ export async function listInventory(filters: { lowStockOnly?: boolean }) {
     include: { product: true },
     orderBy: { product: { name: "asc" } },
   });
+  const sold = await getUnitsSoldByVariant();
+  const withSold = variants.map((v) => ({ ...v, unitsSold: sold.get(v.id) ?? 0 }));
   return filters.lowStockOnly
-    ? variants.filter((v) => v.stockQuantity <= v.lowStockThreshold)
-    : variants;
+    ? withSold.filter((v) => v.stockQuantity <= v.lowStockThreshold)
+    : withSold;
+}
+
+/** Units sold per variant via `recordSale` (in-person/offline sales), not online orders. */
+export async function getUnitsSoldByVariant(): Promise<Map<string, number>> {
+  const rows = await db.inventoryMovement.groupBy({
+    by: ["variantId"],
+    where: { reason: "MANUAL_SALE" },
+    _sum: { delta: true },
+  });
+  return new Map(rows.map((r) => [r.variantId, Math.abs(r._sum.delta ?? 0)]));
 }
 
 export async function getInventoryHistory(variantId: string) {
@@ -41,6 +53,7 @@ export async function adjustStock(
   delta: number,
   note: string,
   adminId: string,
+  reason?: "MANUAL_SALE",
 ): Promise<void> {
   if (delta === 0) {
     throw new InventoryError("INVALID_DELTA", "Adjustment can't be zero.");
@@ -65,7 +78,7 @@ export async function adjustStock(
       data: {
         variantId,
         delta,
-        reason: delta > 0 ? "MANUAL_ADD" : "MANUAL_REMOVE",
+        reason: reason ?? (delta > 0 ? "MANUAL_ADD" : "MANUAL_REMOVE"),
         adminId,
         note,
       },
@@ -80,4 +93,24 @@ export async function adjustStock(
       });
     }
   }
+}
+
+/**
+ * Records an in-person/offline sale: reduces stock and logs it distinctly
+ * (reason MANUAL_SALE) from a plain correction, so "units sold" can be
+ * reported even though the storefront isn't taking real payments yet.
+ */
+export async function recordSale(
+  variantId: string,
+  quantity: number,
+  note: string,
+  adminId: string,
+): Promise<void> {
+  if (!Number.isInteger(quantity) || quantity <= 0) {
+    throw new InventoryError(
+      "INVALID_QUANTITY",
+      "Quantity sold must be a positive whole number.",
+    );
+  }
+  await adjustStock(variantId, -quantity, note, adminId, "MANUAL_SALE");
 }

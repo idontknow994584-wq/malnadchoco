@@ -179,6 +179,7 @@ model ProductImage {
 enum InventoryReason {
   MANUAL_ADD
   MANUAL_REMOVE
+  MANUAL_SALE
   ORDER_RESERVED
   ORDER_RELEASED
   CORRECTION

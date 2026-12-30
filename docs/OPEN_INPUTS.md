@@ -66,10 +66,24 @@ edited later in admin, or flagged back to us.
 
 ## Products (Section C)
 
-- No product list / CSV supplied yet. `prisma/seed.ts` will ship 12 realistic
-  sample chocolate products (per Section 3, last paragraph) so the site is
-  demonstrable. Real catalogue to be imported later via the CSV template
-  (Section 13.2) once the owner supplies it.
+- **Real launch catalogue is now live** (replacing the demo products):
+  2 categories (Milk Chocolate, Nuts), 4 products (Milk Chocolate Bar,
+  Chocolate Coated Peanuts/Almonds/Cashew Nuts), using the owner's own
+  product photos. Loaded via `prisma/seed-real-catalog.ts` (run with
+  `npm run db:seed:real-catalog`) — kept as a separate, re-runnable script
+  so this real data survives a dev-database reset, and so it can later be
+  run once against the real production database too.
+  - **Prices confirmed by owner**: Milk Chocolate Bar ₹10, Chocolate Coated
+    Peanuts ₹200. **Still placeholders (₹1, obviously wrong on purpose)**:
+    Chocolate Coated Almonds and Chocolate Coated Cashew Nuts — owner only
+    gave pricing for the bar and the peanuts so far.
+  - **Stock quantities are all 0** ("Sold out" on the live site) — nothing
+    has been set yet. Use admin → Inventory → Adjust to set real starting
+    stock before launch.
+  - Ingredients/allergens for the 3 nut pouches are placeholders (only the
+    front-of-pack marketing copy was visible in the supplied photos, not a
+    full nutrition/allergen panel) — needs the owner to supply the back-of
+    -pack text.
 - C7 Default GST rate: left at 0 / GST disabled until the owner confirms
   registration status with an accountant.
 

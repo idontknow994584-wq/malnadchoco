@@ -17,6 +17,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
+    "db:seed:real-catalog": "tsx prisma/seed-real-catalog.ts",
     "postinstall": "prisma generate",
     "prepare": "husky"
   },
