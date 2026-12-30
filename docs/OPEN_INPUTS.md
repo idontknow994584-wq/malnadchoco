@@ -23,11 +23,9 @@ edited later in admin, or flagged back to us.
 - **Tagline (Kannada)**: "ಪ್ರತಿ ಬ್ಯೆಟನಲ್ಲೂ ಮಲೆನಾಡಿನ ರುಚಿ" (transcribed
   directly from the owner's product wrapper artwork), Setting.tagline
 - A5 Business/registered address: C/O Kannappa, Marasa Village, Sagar
-  Taluk, Shivamogga Dist, Karnataka 577434 (Setting.address) — **note:**
-  this is the registered business address from the FSSAI/GST certificates,
-  used in the footer/receipts/legal pages. The separate pickup-counter
-  location (admin → Pickup settings) is still a placeholder — confirm
-  whether customers pick up at this same address or somewhere else.
+  Taluk, Shivamoga Dist, Karnataka State (Setting.address) — owner
+  confirmed this is also the pickup-counter address (PickupLocation
+  "Main pickup counter"), so both now use the same text.
 - A6 Business phone: 7760882103 (Setting.phone)
 - A8 Business email: malnadchoco@gmail.com (Setting.business_email)
 - A11 GSTIN: 29AAVCM3167E1ZZ (Setting.gstin) — registered, confirmed via

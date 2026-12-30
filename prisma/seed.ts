@@ -368,7 +368,8 @@ async function main() {
     location = await db.pickupLocation.create({
       data: {
         name: "Main pickup counter",
-        address: "Address to be confirmed by the owner — see docs/OPEN_INPUTS.md",
+        address:
+          "C/O Kannappa, Marasa Village, Sagar Taluk, Shivamoga Dist, Karnataka State",
         isActive: true,
       },
     });
@@ -402,7 +403,7 @@ async function main() {
     {
       key: "address",
       valueJson:
-        "C/O Kannappa, Marasa Village, Sagar Taluk, Shivamogga Dist, Karnataka 577434",
+        "C/O Kannappa, Marasa Village, Sagar Taluk, Shivamoga Dist, Karnataka State",
     },
     { key: "phone", valueJson: "7760882103" },
     { key: "business_email", valueJson: "malnadchoco@gmail.com" },
