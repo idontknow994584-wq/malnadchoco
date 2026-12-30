@@ -14,34 +14,56 @@ edited later in admin, or flagged back to us.
 ## Confirmed by owner (this session)
 
 - Domain name: **liken.store** (overrides the ★ `.in` suggestion in O1)
+- **Brand name**: Malnad Choco (Setting.brand_name)
+- **Legal entity**: Malnad Choco Company Private Limited
+- **Directors**: Tharun T, Vinoda
+- **Logo**: supplied as `public/brand/malnad-choco-logo.png` (background
+  removed, transparent PNG), wired via `Setting.logo_url` — shown in the
+  site header, falls back to the text brand name if ever cleared
+- **Tagline (Kannada)**: "ಪ್ರತಿ ಬ್ಯೆಟನಲ್ಲೂ ಮಲೆನಾಡಿನ ರುಚಿ" (transcribed
+  directly from the owner's product wrapper artwork), Setting.tagline
+- A5 Business/registered address: C/O Kannappa, Marasa Village, Sagar
+  Taluk, Shivamogga Dist, Karnataka 577434 (Setting.address) — **note:**
+  this is the registered business address from the FSSAI/GST certificates,
+  used in the footer/receipts/legal pages. The separate pickup-counter
+  location (admin → Pickup settings) is still a placeholder — confirm
+  whether customers pick up at this same address or somewhere else.
+- A6 Business phone: 7760882103 (Setting.phone)
+- A8 Business email: malnadchoco@gmail.com (Setting.business_email)
+- A11 GSTIN: 29AAVCM3167E1ZZ (Setting.gstin) — registered, confirmed via
+  GST REG-06 certificate. **GST-on-invoices is still left OFF**
+  (Setting.gst_enabled) — flip it in admin → Settings once the owner
+  confirms invoices should show GST line items; this is a business/tax
+  decision, not just a data-entry one.
+- A12 FSSAI licence number: 21226145000122 (Setting.fssai_number),
+  confirmed via FSSAI Registration Certificate (valid 13-09-2026 to
+  12-09-2031 — the annual fee must be paid on time at foscos.fssai.gov.in
+  to keep it active)
 
 ## Working assumption, needs owner confirmation
 
-- **Brand name**: kept as the generic placeholder "Choco Brand" (per Section
-  3.1's own placeholder convention) rather than assuming it equals the
-  domain. Edit `Setting.brand_name` in admin once decided — everything
-  (header, footer, emails, receipts, SEO) reads from that one setting.
+- **Colours**: owner confirmed the existing ★ default theme (cocoa brown +
+  gold, tokens in Section 3.2) is fine as-is — no brand colour change needed.
 
 ## Business details (Section A) — blank, placeholders in use
 
-- A2 Tagline
-- A3 Owner's name
+- A2 Tagline: now set in English via the Kannada line above; an English
+  translation/tagline hasn't been separately requested
+- A3 Owner's name: see directors above; no single "owner" field exists in
+  settings since this is a private limited company, not a sole
+  proprietorship — flag if a specific name should appear signed on legal
+  pages
 - A4 Short business description
-- A5 Shop address (street, city, state, PIN)
-- A6 Business phone number
-- A7 WhatsApp number (country code format)
-- A8 Business email shown on site
-- A9 Order-notification email
+- A7 WhatsApp number (country code format) — phone number given works as
+  the regular contact number; confirm if WhatsApp should use the same
+  number or a different one
+- A9 Order-notification email — confirm if this should also be
+  malnadchoco@gmail.com, or a different inbox (see docs/GOING_LIVE_GUIDE.md)
 - A10 Instagram / Facebook / other social URLs
-- A11 GST registration status + GSTIN + legal name (GST features default OFF
-  until confirmed, per the spec's own "not sure" rule)
-- A12 FSSAI licence number
 - A13 Customer complaints contact
 
 ## Brand and design (Section B)
 
-- B1 Logo: none supplied yet → simple text logo ("Liken") used until provided
-- B2 Colours: using ★ default (cocoa brown + gold, tokens in Section 3.2)
 - B6 Reference websites: none supplied
 
 ## Products (Section C)

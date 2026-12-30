@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { PublicSettings } from "@/services/content.service";
 
@@ -20,9 +21,20 @@ export function Header({
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <Link
           href="/"
-          className="font-[family-name:var(--font-heading)] text-xl font-semibold text-[var(--color-cocoa-dark)]"
+          className="flex items-center font-[family-name:var(--font-heading)] text-xl font-semibold text-[var(--color-cocoa-dark)]"
         >
-          {settings.brandName}
+          {settings.logoUrl ? (
+            <Image
+              src={settings.logoUrl}
+              alt={settings.brandName}
+              width={160}
+              height={64}
+              priority
+              className="h-10 w-auto"
+            />
+          ) : (
+            settings.brandName
+          )}
         </Link>
 
         <nav aria-label="Main" className="hidden gap-6 sm:flex">

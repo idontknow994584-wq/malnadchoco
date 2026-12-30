@@ -83,6 +83,14 @@ export function SettingsManager({ settings }: { settings: PublicSettings }) {
               onChange={(e) => set("tagline", e.target.value || null)}
             />
           </Field>
+          <Field label="Logo URL (root-relative path or absolute URL)">
+            <input
+              className={inputClass}
+              value={form.logoUrl ?? ""}
+              onChange={(e) => set("logoUrl", e.target.value || null)}
+              placeholder="/brand/logo.png"
+            />
+          </Field>
           <Field label="Address">
             <input
               className={inputClass}
@@ -138,6 +146,14 @@ export function SettingsManager({ settings }: { settings: PublicSettings }) {
               className={inputClass}
               value={form.fssaiNumber ?? ""}
               onChange={(e) => set("fssaiNumber", e.target.value || null)}
+              placeholder="[PENDING — see docs/OPEN_INPUTS.md]"
+            />
+          </Field>
+          <Field label="GSTIN">
+            <input
+              className={inputClass}
+              value={form.gstin ?? ""}
+              onChange={(e) => set("gstin", e.target.value || null)}
               placeholder="[PENDING — see docs/OPEN_INPUTS.md]"
             />
           </Field>

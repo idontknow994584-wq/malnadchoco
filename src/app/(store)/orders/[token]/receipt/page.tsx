@@ -41,9 +41,9 @@ export default async function ReceiptPage({
                 {settings.address}
               </p>
             )}
-            {isTaxInvoice && settings.email && (
+            {isTaxInvoice && (
               <p className="text-xs text-[var(--color-ink-text)]/60">
-                GSTIN: (not yet provided)
+                GSTIN: {settings.gstin ?? "(not yet provided)"}
               </p>
             )}
             {settings.fssaiNumber && (

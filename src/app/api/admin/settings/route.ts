@@ -9,6 +9,14 @@ import { updateSettings } from "@/services/admin/settings.service";
 
 const bodySchema = z.object({
   brandName: z.string().min(1).max(200).optional(),
+  logoUrl: z
+    .string()
+    .max(500)
+    .refine((v) => v.startsWith("/") || z.string().url().safeParse(v).success, {
+      message: "Must be a root-relative path (e.g. /brand/logo.png) or an absolute URL.",
+    })
+    .nullable()
+    .optional(),
   tagline: z.string().max(300).nullable().optional(),
   address: z.string().max(500).nullable().optional(),
   phone: z.string().max(30).nullable().optional(),
@@ -17,6 +25,7 @@ const bodySchema = z.object({
   instagramUrl: z.string().url().nullable().optional(),
   facebookUrl: z.string().url().nullable().optional(),
   fssaiNumber: z.string().max(50).nullable().optional(),
+  gstin: z.string().max(20).nullable().optional(),
   gstEnabled: z.boolean().optional(),
   allergenNotice: z.string().max(2000).optional(),
   minimumOrderPaise: z.number().int().min(0).optional(),

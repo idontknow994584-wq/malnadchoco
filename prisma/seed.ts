@@ -396,7 +396,18 @@ async function main() {
 
   // --- Default settings -------------------------------------------------
   const settingDefs: Array<{ key: string; valueJson: unknown }> = [
-    { key: "brand_name", valueJson: "Choco Brand" },
+    { key: "brand_name", valueJson: "Malnad Choco" },
+    { key: "logo_url", valueJson: "/brand/malnad-choco-logo.png" },
+    { key: "tagline", valueJson: "ಪ್ರತಿ ಬ್ಯೆಟನಲ್ಲೂ ಮಲೆನಾಡಿನ ರುಚಿ" },
+    {
+      key: "address",
+      valueJson:
+        "C/O Kannappa, Marasa Village, Sagar Taluk, Shivamogga Dist, Karnataka 577434",
+    },
+    { key: "phone", valueJson: "7760882103" },
+    { key: "business_email", valueJson: "malnadchoco@gmail.com" },
+    { key: "fssai_number", valueJson: "21226145000122" },
+    { key: "gstin", valueJson: "29AAVCM3167E1ZZ" },
     { key: "minimum_order_paise", valueJson: 0 },
     { key: "max_quantity_per_line", valueJson: 20 },
     { key: "reservation_minutes", valueJson: 15 },

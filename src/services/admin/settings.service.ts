@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
  */
 export interface AdminSettingsInput {
   brandName?: string;
+  logoUrl?: string | null;
   tagline?: string | null;
   address?: string | null;
   phone?: string | null;
@@ -16,6 +17,7 @@ export interface AdminSettingsInput {
   instagramUrl?: string | null;
   facebookUrl?: string | null;
   fssaiNumber?: string | null;
+  gstin?: string | null;
   gstEnabled?: boolean;
   allergenNotice?: string;
   minimumOrderPaise?: number;
@@ -29,6 +31,7 @@ export interface AdminSettingsInput {
 
 const KEY_MAP: Record<keyof AdminSettingsInput, string> = {
   brandName: "brand_name",
+  logoUrl: "logo_url",
   tagline: "tagline",
   address: "address",
   phone: "phone",
@@ -37,6 +40,7 @@ const KEY_MAP: Record<keyof AdminSettingsInput, string> = {
   instagramUrl: "instagram_url",
   facebookUrl: "facebook_url",
   fssaiNumber: "fssai_number",
+  gstin: "gstin",
   gstEnabled: "gst_enabled",
   allergenNotice: "allergen_notice",
   minimumOrderPaise: "minimum_order_paise",

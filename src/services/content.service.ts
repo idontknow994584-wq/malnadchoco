@@ -11,6 +11,7 @@ import { db } from "@/lib/db";
 
 export interface PublicSettings {
   brandName: string;
+  logoUrl: string | null;
   tagline: string | null;
   address: string | null;
   phone: string | null;
@@ -19,6 +20,7 @@ export interface PublicSettings {
   instagramUrl: string | null;
   facebookUrl: string | null;
   fssaiNumber: string | null;
+  gstin: string | null;
   gstEnabled: boolean;
   allergenNotice: string;
   minimumOrderPaise: number;
@@ -32,6 +34,7 @@ export interface PublicSettings {
 
 const DEFAULT_SETTINGS: PublicSettings = {
   brandName: "Choco Brand",
+  logoUrl: null,
   tagline: null,
   address: null,
   phone: null,
@@ -40,6 +43,7 @@ const DEFAULT_SETTINGS: PublicSettings = {
   instagramUrl: null,
   facebookUrl: null,
   fssaiNumber: null,
+  gstin: null,
   gstEnabled: false,
   allergenNotice: "Please contact us for detailed allergen information.",
   minimumOrderPaise: 0,
@@ -67,6 +71,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
       key: {
         in: [
           "brand_name",
+          "logo_url",
           "tagline",
           "address",
           "phone",
@@ -75,6 +80,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
           "instagram_url",
           "facebook_url",
           "fssai_number",
+          "gstin",
           "gst_enabled",
           "allergen_notice",
           "minimum_order_paise",
@@ -95,6 +101,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
 
   return {
     brandName: get("brand_name", DEFAULT_SETTINGS.brandName),
+    logoUrl: get("logo_url", DEFAULT_SETTINGS.logoUrl),
     tagline: get("tagline", DEFAULT_SETTINGS.tagline),
     address: get("address", DEFAULT_SETTINGS.address),
     phone: get("phone", DEFAULT_SETTINGS.phone),
@@ -103,6 +110,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
     instagramUrl: get("instagram_url", DEFAULT_SETTINGS.instagramUrl),
     facebookUrl: get("facebook_url", DEFAULT_SETTINGS.facebookUrl),
     fssaiNumber: get("fssai_number", DEFAULT_SETTINGS.fssaiNumber),
+    gstin: get("gstin", DEFAULT_SETTINGS.gstin),
     gstEnabled: get("gst_enabled", DEFAULT_SETTINGS.gstEnabled),
     allergenNotice: get("allergen_notice", DEFAULT_SETTINGS.allergenNotice),
     minimumOrderPaise: get("minimum_order_paise", DEFAULT_SETTINGS.minimumOrderPaise),
