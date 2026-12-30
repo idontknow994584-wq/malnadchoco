@@ -66,26 +66,6 @@ export function CatalogueFilters({
       </div>
 
       <div>
-        <h2 className="mb-2 font-semibold text-[var(--color-ink-text)]">Dietary</h2>
-        <ul className="flex flex-wrap gap-2">
-          {[
-            { value: undefined, label: "All" },
-            { value: "VEG", label: "Veg" },
-            { value: "NON_VEG", label: "Non-veg" },
-          ].map((opt) => (
-            <li key={opt.label}>
-              <Link
-                href={buildHref(basePath, current, { dietary: opt.value })}
-                className={`rounded-full border px-3 py-1 ${current.dietary === opt.value || (!current.dietary && !opt.value) ? "border-[var(--color-cocoa-dark)] bg-[var(--color-cocoa-dark)] text-white" : "border-[var(--color-cocoa-dark)]/20"}`}
-              >
-                {opt.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div>
         <h2 className="mb-2 font-semibold text-[var(--color-ink-text)]">Sort by</h2>
         <ul className="flex flex-col gap-1">
           {sortOptions.map((opt) => (
